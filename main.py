@@ -15,12 +15,21 @@ import asyncio
 import json
 import logging
 import os
+import sys
 import time
+import warnings
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).parent / ".env")
+
+# LiteLLM's response objects do not know the 'caller' field of Claude's tool calls; pydantic then warns on every
+# serialization. Harmless, but it buries the log.
+warnings.filterwarnings("ignore", message="Pydantic serializer warnings", category=UserWarning)
+
+# Through `| tee` stdout is block-buffered and the headers would land after the log lines (stderr).
+sys.stdout.reconfigure(line_buffering=True)
 
 from rebound.clients.mcp import MCPClient
 from rebound.planner import run_planner
@@ -92,6 +101,7 @@ async def test_approach(
     recovery: bool = False,
 ) -> None:
     print(f"\n=== Testing approach skill: '{object_name}' (next_action={next_action}) ===")
+    print(f"Recovery: {'on, ' + RECOVERY_MODEL if recovery else 'off (baseline)'}\n")
     async with MCPClient() as mcp:
         t0 = time.perf_counter()
 

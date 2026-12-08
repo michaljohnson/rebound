@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 from rebound.clients.llm import (
+    DEFAULT_MODEL,
     assistant_message,
     call_llm,
     get_text_content,
@@ -71,7 +72,8 @@ async def recover(
         return result
 
     t0 = time.perf_counter()
-    logger.info(f"=== RECOVERY {skill} [{result.get('failure')}] ===")
+    model = model or DEFAULT_MODEL
+    logger.info(f"=== RECOVERY {skill} [{result.get('failure')}] model={model} ===")
     state = {"trace": [], "calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "diagnosis": "", "final": None}
     error = None
     try:
@@ -85,6 +87,7 @@ async def recover(
     final = state["final"]
     recovery = {
         "tried": True,
+        "model": model,
         "first_failure": result.get("failure"),
         "first_reason": result.get("reason"),
         "tools": [f"{t['tool']}({json.dumps(t['args'])})" for t in state["trace"]],

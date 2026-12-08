@@ -118,6 +118,7 @@ def test_look_spin_rerun_success(monkeypatch):
     assert robot.calls[1] == ("spin", rtools.round_down(math.radians(45)))
     rec = out["recovery"]
     assert rec["rerun"] == "success" and rec["first_failure"] == "lost" and rec["tool_calls"] == 2
+    assert rec["model"]  # which model recovered is part of the result
     assert out["tool_calls_used"] == 7 + 2 + 5
     assert rec["llm_prompt_tokens"] == 300
 
