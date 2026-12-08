@@ -63,7 +63,7 @@ def _find_mcp_config() -> Path:
     override = os.environ.get("MCP_CONFIG_PATH")
     if override:
         return Path(override)
-    pkg_root = Path(__file__).parent.parent  # skill_based/
+    pkg_root = Path(__file__).parent.parent  # rebound/
     for d in [pkg_root, *pkg_root.parents]:
         candidate = d / ".mcp.json"
         if candidate.is_file():

@@ -8,8 +8,8 @@ the perception grasp pose and the GripperCommand action result.
 import asyncio
 import json
 
-from skill_based.skills import pick
-from skill_based.utils import FLOOR_BOX, gripper_position, move_arm_to_look_forward
+from rebound.skills import pick
+from rebound.utils import FLOOR_BOX, gripper_position, move_arm_to_look_forward
 
 DONE = (
     "Plan and execute operation submitted. Operation ID: op1\n\n--- Execution Result ---\n"

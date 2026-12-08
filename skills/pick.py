@@ -19,8 +19,8 @@ import json
 import logging
 import math
 
-from skill_based.clients.mcp import MCPClient
-from skill_based.utils import (
+from rebound.clients.mcp import MCPClient
+from rebound.utils import (
     GRIPPER_CLOSED,
     GRIPPER_OPEN,
     HOLD_MAX,

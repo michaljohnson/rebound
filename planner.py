@@ -6,7 +6,7 @@ to invoke next: ``approach``, ``pick``, or ``place``. It does NOT see
 the underlying MCP tool surface; its decision space is the three skills
 and their parameters.
 
-Each skill is a regular Python function in ``skill_based/skills/`` that
+Each skill is a regular Python function in ``rebound/skills/`` that
 internally calls MCP tools through the shared ``MCPClient``. The planner
 treats skills as black-box LLM tools (via the LiteLLM tool-use protocol),
 receiving a structured success/failure result back from each call.
@@ -22,7 +22,7 @@ import logging
 import os
 from pathlib import Path
 
-from skill_based.clients.llm import (
+from rebound.clients.llm import (
     assistant_message,
     call_llm,
     get_text_content,
@@ -31,10 +31,10 @@ from skill_based.clients.llm import (
     tool_result_message,
     wants_tool_use,
 )
-from skill_based.clients.mcp import MCPClient
-from skill_based.skills import approach as approach_skill
-from skill_based.skills import pick as pick_skill
-from skill_based.skills import place as place_skill
+from rebound.clients.mcp import MCPClient
+from rebound.skills import approach as approach_skill
+from rebound.skills import pick as pick_skill
+from rebound.skills import place as place_skill
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +53,7 @@ def _resolve_default_model() -> str:
     if not model:
         raise RuntimeError(
             "no LLM model configured: set LLM_MODEL (or PLANNER_MODEL) "
-            "in skill_based/.env. See skill_based/.env.example for the "
+            "in rebound/.env. See rebound/.env.example for the "
             "supported options."
         )
     return model

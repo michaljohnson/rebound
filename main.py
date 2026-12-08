@@ -2,12 +2,12 @@
 """Skill-based architecture entry point.
 
 Usage:
-    python3 -m skill_based.main --task "pick up the coke can on the kitchen table and bring it to the trash bin"
-    python3 -m skill_based.main --test-pick "red coke can"
-    python3 -m skill_based.main --test-place "trash bin" --object-name "white cube" --mode container --object-height-m 0
-    python3 -m skill_based.main --test-place "wooden coffee table" --object-name "coke can" --mode surface --object-height-m 0.12
-    python3 -m skill_based.main --test-place "white shoe" --object-name "red shoe" --mode floor --object-height-m 0.10
-    python3 -m skill_based.main --test-approach "blue container" --next-action container_place
+    python3 -m rebound.main --task "pick up the coke can on the kitchen table and bring it to the trash bin"
+    python3 -m rebound.main --test-pick "red coke can"
+    python3 -m rebound.main --test-place "trash bin" --object-name "white cube" --mode container --object-height-m 0
+    python3 -m rebound.main --test-place "wooden coffee table" --object-name "coke can" --mode surface --object-height-m 0.12
+    python3 -m rebound.main --test-place "white shoe" --object-name "red shoe" --mode floor --object-height-m 0.10
+    python3 -m rebound.main --test-approach "blue container" --next-action container_place
 """
 
 import argparse
@@ -22,11 +22,11 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).parent / ".env")
 
-from skill_based.clients.mcp import MCPClient
-from skill_based.planner import run_planner
-from skill_based.skills import approach as approach_skill
-from skill_based.skills import pick as pick_skill
-from skill_based.skills import place as place_skill
+from rebound.clients.mcp import MCPClient
+from rebound.planner import run_planner
+from rebound.skills import approach as approach_skill
+from rebound.skills import pick as pick_skill
+from rebound.skills import place as place_skill
 
 # === CONFIGURATION ===
 
@@ -42,8 +42,8 @@ from skill_based.skills import place as place_skill
 LLM_MODEL = os.environ.get("LLM_MODEL")
 if not LLM_MODEL:
     raise SystemExit(
-        "LLM_MODEL is not set. Copy skill_based/.env.example to "
-        "skill_based/.env and uncomment exactly one LLM_MODEL line."
+        "LLM_MODEL is not set. Copy rebound/.env.example to "
+        "rebound/.env and uncomment exactly one LLM_MODEL line."
     )
 PLANNER_MODEL = os.environ.get("PLANNER_MODEL", LLM_MODEL)
 
@@ -238,11 +238,11 @@ def main() -> None:
             # underneath. Section-break "=== PLANNER decision N/M ===" lines
             # bracket each planner decision (handled in format() below).
             _TAGS = {
-                "skill_based.planner":   "[PLANNER]  ",
-                "skill_based.skills.approach": "[approach] ",
-                "skill_based.skills.pick":     "[pick]     ",
-                "skill_based.skills.place":    "[place]    ",
-                "skill_based.clients.mcp":     "[mcp]      ",
+                "rebound.planner":   "[PLANNER]  ",
+                "rebound.skills.approach": "[approach] ",
+                "rebound.skills.pick":     "[pick]     ",
+                "rebound.skills.place":    "[place]    ",
+                "rebound.clients.mcp":     "[mcp]      ",
             }
 
             def format(self, record: logging.LogRecord) -> str:
@@ -271,7 +271,7 @@ def main() -> None:
     logging.getLogger("mcp").setLevel(framework_level)
     logging.getLogger("LiteLLM").setLevel(framework_level)
     logging.getLogger("litellm").setLevel(framework_level)
-    logging.getLogger("skill_based.clients.mcp").setLevel(framework_level)
+    logging.getLogger("rebound.clients.mcp").setLevel(framework_level)
 
     if args.test_pick:
         asyncio.run(test_pick(args.test_pick))

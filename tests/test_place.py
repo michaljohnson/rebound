@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from skill_based.skills import place
+from rebound.skills import place
 from test_pick import DONE, REFUSED, FakeMCP as _PickFake
 
 BIN = {

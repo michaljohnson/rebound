@@ -11,7 +11,7 @@ import math
 
 import pytest
 
-from skill_based.skills import approach
+from rebound.skills import approach
 from test_pick import DONE
 
 HALF_DEPTH = 0.04  # object centroid behind its near face

@@ -22,8 +22,8 @@ import json
 import logging
 from typing import Literal
 
-from skill_based.clients.mcp import MCPClient
-from skill_based.utils import (
+from rebound.clients.mcp import MCPClient
+from rebound.utils import (
     GRIPPER_OPEN,
     HOLD_MAX,
     HOLD_MIN,

@@ -1,4 +1,9 @@
-# Skill-based architecture
+# REBOUND
+
+REcovery by a Bounded, On-demand agent for UNsuccessful Deterministic skills. Fork of the skill-based
+architecture ([skill_based](https://github.com/michaljohnson/skill_based), tag `real-runs-2026-11`): the planner
+and skills are unchanged; when a skill fails, a bounded agent steps in. Work in progress.
+
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![ROS 2](https://img.shields.io/badge/ROS%202-Jazzy-22314e?logo=ros)
@@ -9,7 +14,7 @@
 ![SAM 3](https://img.shields.io/badge/SAM--3-Segmentation-red)
 ![GroundingDINO](https://img.shields.io/badge/GroundingDINO-Detection-9d2c2c)
 ![CaP-X](https://img.shields.io/badge/inspired%20by-CaP--X-purple)
-![Last commit](https://img.shields.io/github/last-commit/michaljohnson/skill_based)
+![Last commit](https://img.shields.io/github/last-commit/michaljohnson/rebound)
 
 A deterministic-skills agentic architecture for long-horizon mobile-manipulation tasks on a [Summit XL](https://github.com/icclab/icclab_summit_xl) mobile manipulator (UR5 + Robotiq 2F-140) using ROS 2 Jazzy. Inspired by the CaP-X programmatic skill-abstraction pattern ([Fu et al., 2026](https://arxiv.org/abs/2603.22435)), implemented as a deliberately less-effort variant: small Python skills wrap the canonical MCP tool sequences for `approach`, `pick`, and `place`, and a planner LLM decides which skill to call next.
 
@@ -66,7 +71,7 @@ The MCP servers are not part of this package; you bring your own. The architectu
 ## Repository layout
 
 ```
-skill_based/
+rebound/
   main.py                  CLI entry (--task / --test-{pick,place,approach})
   planner.py               planner LLM agent + skill dispatch
   planner.md               planner system prompt (loaded by planner.py)
@@ -89,16 +94,16 @@ skill_based/
 ## Quick start
 
 ```bash
-cp skill_based/.env.example skill_based/.env
+cp rebound/.env.example rebound/.env
 # edit .env: pick a planner LLM (Anthropic, OpenAI-compatible local vLLM, OpenAI, ...)
 
 # Single-skill smoke tests (assume robot is pre-positioned for pick/place):
-python3 -m skill_based.main --test-pick "red coke can"
-python3 -m skill_based.main --test-place "trash bin" --object-name "red coke can" --mode container --object-height-m 0.12
-python3 -m skill_based.main --test-approach "blue container" --next-action container_place
+python3 -m rebound.main --test-pick "red coke can"
+python3 -m rebound.main --test-place "trash bin" --object-name "red coke can" --mode container --object-height-m 0.12
+python3 -m rebound.main --test-approach "blue container" --next-action container_place
 
 # Full planner loop:
-python3 -m skill_based.main --task "pick up the red coke can in the kitchen and place it on the wooden surface in the living room"
+python3 -m rebound.main --task "pick up the red coke can in the kitchen and place it on the wooden surface in the living room"
 ```
 
 ### Place modes
@@ -113,7 +118,7 @@ The `place` skill dispatches on a required `mode` argument:
 
 The `pick` skill measures the held object's height from its SAM3 bounding box and returns it as `held_object_height_m`. The planner must forward that value into the subsequent `place` call (container mode ignores it; surface and floor need it for wrist-z math).
 
-`.env` is loaded automatically via `python-dotenv` from the package root. Run from the parent directory of `skill_based/` so the package import resolves.
+`.env` is loaded automatically via `python-dotenv` from the package root. Run from the parent directory of `rebound/` so the package import resolves.
 
 ## How a turn works
 

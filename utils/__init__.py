@@ -2,7 +2,7 @@
 
 This module is intentionally invisible in the operator log — each
 function returns a structured result (or raises) and does no internal
-logging. Callers (the skills in ``skill_based/skills/``) log through
+logging. Callers (the skills in ``rebound/skills/``) log through
 their own per-skill loggers so the trace reads as ``[PICK] / [PLACE] /
 [APPROACH]`` only, never ``[UTILS]``.
 
@@ -18,7 +18,7 @@ import time
 from contextlib import contextmanager
 from typing import Any
 
-from skill_based.clients.mcp import MCPClient
+from rebound.clients.mcp import MCPClient
 
 
 # Canonical look_forward joint positions. Used by every skill that

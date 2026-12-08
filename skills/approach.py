@@ -22,10 +22,10 @@ import logging
 import math
 from dataclasses import dataclass, field
 
-from skill_based.clients.mcp import MCPClient
-from skill_based.skills.pick import UR5_REACH_X
-from skill_based.skills.place import CONTAINER_REACH_REAL_M, SURFACE_EDGE_INSET_M
-from skill_based.utils import (
+from rebound.clients.mcp import MCPClient
+from rebound.skills.pick import UR5_REACH_X
+from rebound.skills.place import CONTAINER_REACH_REAL_M, SURFACE_EDGE_INSET_M
+from rebound.utils import (
     SEG_ANSWERS,
     collect_steps,
     move_arm_to_look_forward,
