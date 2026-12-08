@@ -1,8 +1,15 @@
 # REBOUND
 
-REcovery by a Bounded, On-demand agent for UNsuccessful Deterministic skills. Fork of the skill-based
-architecture ([skill_based](https://github.com/michaljohnson/skill_based), tag `real-runs-2026-11`): the planner
-and skills are unchanged; when a skill fails, a bounded agent steps in. Work in progress.
+**REcovery by a Bounded, On-demand agent for UNsuccessful Deterministic skills.**
+
+An agentic architecture for long-horizon mobile manipulation. A planner LLM chooses between three deterministic
+skills (`approach`, `pick`, `place`), as in [skill_based](https://github.com/michaljohnson/skill_based). When a
+skill fails, a bounded recovery agent steps in before the planner hears of it: a vision-language model that sees
+the skill's log and the camera images, may use a few limited tools (look, turn, back up, clear costmaps, ask the
+memory) and then re-runs the skill once or gives up. Fast deterministic skills by default, agent flexibility
+only where a skill fails. The agent and the memory are robot-agnostic; today it runs on a Summit XL with a UR5.
+
+Work in progress: built on tag `real-runs-2026-11` of skill_based, evaluated on the real robot against it.
 
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
@@ -16,12 +23,28 @@ and skills are unchanged; when a skill fails, a bounded agent steps in. Work in 
 ![CaP-X](https://img.shields.io/badge/inspired%20by-CaP--X-purple)
 ![Last commit](https://img.shields.io/github/last-commit/michaljohnson/rebound)
 
-A deterministic-skills agentic architecture for long-horizon mobile-manipulation tasks on a [Summit XL](https://github.com/icclab/icclab_summit_xl) mobile manipulator (UR5 + Robotiq 2F-140) using ROS 2 Jazzy. Inspired by the CaP-X programmatic skill-abstraction pattern ([Fu et al., 2026](https://arxiv.org/abs/2603.22435)), implemented as a deliberately less-effort variant: small Python skills wrap the canonical MCP tool sequences for `approach`, `pick`, and `place`, and a planner LLM decides which skill to call next.
+![REBOUND architecture](docs/architecture.svg)
 
+Orange: new in REBOUND. Without `--recovery` the code runs exactly as the skill_based baseline.
 
+## Related repositories (ongoing work)
 
-![Architecture diagram](docs/architecture.png)
+These are developed alongside REBOUND and change with it:
 
+| Repository | Role |
+|---|---|
+| [skill_based](https://github.com/michaljohnson/skill_based) | the baseline: planner + deterministic skills (BA thesis) |
+| [multi_agent](https://github.com/michaljohnson/multi_agent) | the multi-agent architecture of the same comparison |
+| [memory_mcp_server](https://github.com/michaljohnson/memory_mcp_server) | memory: where objects were seen, what fixed a failure |
+| [perception_mcp_server](https://github.com/michaljohnson/perception_mcp_server) | segmentation (SAM3), grasp and place poses, camera images |
+| [nav2_mcp_server](https://github.com/michaljohnson/nav2_mcp_server) | navigation (Nav2) |
+| [moveit-mcp-server](https://github.com/michaljohnson/moveit-mcp-server) | manipulation (MoveIt) |
+| [ros-mcp-server](https://github.com/michaljohnson/ros-mcp-server) | robot I/O: topics, services, actions |
+| [icclab_summit_xl](https://github.com/michaljohnson/icclab_summit_xl) | the Summit XL robot stack (ROS 2 Jazzy) |
+
+The skill-based architecture, which REBOUND keeps unchanged as its fast path: small Python skills wrap the
+canonical MCP tool sequences for `approach`, `pick` and `place`, inspired by the CaP-X programmatic
+skill-abstraction pattern ([Fu et al., 2026](https://arxiv.org/abs/2603.22435)).
 
 ## Short Demo (sim and real)
 
@@ -180,7 +203,7 @@ The skills assume specific MCP tool names (e.g. `perception__segment_objects`, `
 
 - **No CaP-X faithful reimplementation.** A faithful CaP-X reproduction would require extracting every MCP server tool as a native Python function. This architecture uses MCP tools internally inside the skills while still hiding them from the planner LLM — a related-but-distinct design point that keeps the architecture portable across MCP server implementations.
 - **Planner is intentionally weak by default.** Small open-weights models (e.g. Qwen 3.6 27B AWQ-INT4) are sufficient because the deterministic skills absorb the per-step reasoning load. The planner only picks from three skills and supplies structured arguments.
-- **Failures escalate, do not loop.** If a skill fails persistently, the planner returns overall failure rather than retrying indefinitely. This is the inverse of single-agent and multi-agent designs, which can iterate freely on tool errors.
+- **Failures escalate, do not loop.** If a skill fails persistently, the planner returns overall failure rather than retrying indefinitely. REBOUND adds one bounded step before that: the recovery agent may change the situation and re-run the skill once (budget, motion limits and a whitelist per failure, all in code).
 - **Verification is baked into the skills, not the prompt.** Pick verifies via `/gripper/status`. Place verifies via post-release object visibility. These checks are sufficient for many cases but let some false-success cases through; see code comments in `skills/pick.py` and `skills/place.py` for the trade-offs.
 
 ## Citing
@@ -195,4 +218,4 @@ See [LICENSE](LICENSE) for details.
 
 ## Contributing
 
-Contributions welcome — please open an issue or PR on GitHub.
+Contributions welcome: open an issue or a PR. `main` changes only through reviewed PRs.
