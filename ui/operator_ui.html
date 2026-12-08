@@ -17,17 +17,27 @@
   label { display: block; margin: 8px 0 2px; }
   input, select { font-size: 16px; padding: 6px; width: 100%; box-sizing: border-box; }
   #idle { color: #a5adcb; }
-  #sound { float: right; font-size: 14px; padding: 6px 10px; }
+  #sound, #camsbtn { float: right; font-size: 14px; padding: 6px 10px; }
   button.mic { background: #f5a97f; }
   button.mic.rec { background: #ed8796; }
   .heard { font-size: 14px; color: #a5adcb; margin-top: 6px; }
 </style></head>
 <body>
 <div id="cam"></div>
-<div id="side"><button id="sound" class="no" hidden>🔇 Sound off</button><h2>Robot asks</h2><div id="list"></div><p id="idle">No open questions.</p></div>
+<div id="side"><button id="sound" class="no" hidden>🔇 Sound off</button><button id="camsbtn" class="no">📷 Cameras off</button><h2>Robot asks</h2><div id="list"></div><p id="idle">No open questions.</p></div>
 <script>
 // One live view per camera, arm first; asking /cameras also starts the frames on the robot side.
+// Off by default: on the robot's 100 Mbit link the full-rate camera topics crowd out the UR connection.
+let camsOn = false;
+document.getElementById("cam").style.display = "none";
+document.getElementById("camsbtn").onclick = () => {
+  camsOn = !camsOn;
+  document.getElementById("camsbtn").textContent = camsOn ? "📷 Cameras on" : "📷 Cameras off";
+  if (camsOn) cameras();
+  else { document.getElementById("cam").replaceChildren(); document.getElementById("cam").style.display = "none"; }
+};
 async function cameras() {
+  if (!camsOn) return;
   let names = [];
   try { names = await (await fetch("/cameras")).json(); } catch (e) {}
   const cam = document.getElementById("cam");
