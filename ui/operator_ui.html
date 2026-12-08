@@ -17,10 +17,14 @@
   label { display: block; margin: 8px 0 2px; }
   input, select { font-size: 16px; padding: 6px; width: 100%; box-sizing: border-box; }
   #idle { color: #a5adcb; }
+  #sound { float: right; font-size: 14px; padding: 6px 10px; }
+  button.mic { background: #f5a97f; }
+  button.mic.rec { background: #ed8796; }
+  .heard { font-size: 14px; color: #a5adcb; margin-top: 6px; }
 </style></head>
 <body>
 <div id="cam"></div>
-<div id="side"><h2>Robot asks</h2><div id="list"></div><p id="idle">No open questions.</p></div>
+<div id="side"><button id="sound" class="no" hidden>🔇 Sound off</button><h2>Robot asks</h2><div id="list"></div><p id="idle">No open questions.</p></div>
 <script>
 // One live view per camera, arm first; asking /cameras also starts the frames on the robot side.
 async function cameras() {
@@ -51,6 +55,76 @@ function choices(p) {
   return null;
 }
 
+// --- voice: questions read out (TTS), answers spoken (STT); clicks always work too ---
+let VOICE = {tts: false, stt: false};
+let soundOn = false;  // browsers play audio only after a click on the page: the operator turns it on once
+fetch("/voice").then(r => r.json()).then(v => {
+  VOICE = v;
+  const b = document.getElementById("sound");
+  b.hidden = !v.tts;
+  b.onclick = () => { soundOn = !soundOn; b.textContent = soundOn ? "🔊 Sound on" : "🔇 Sound off"; };
+}).catch(() => {});
+
+async function speak(text) {
+  if (!VOICE.tts || !soundOn) return;
+  try {
+    const r = await fetch("/voice/tts", {method: "POST", headers: {"Content-Type": "application/json"},
+                                         body: JSON.stringify({text})});
+    if (!r.ok) return;
+    const url = URL.createObjectURL(await r.blob());
+    const audio = new Audio(url);
+    audio.onended = () => URL.revokeObjectURL(url);
+    await audio.play();
+  } catch (e) {}
+}
+
+// Record from the microphone until stopped (or 6 s), as 16 kHz 16-bit mono WAV.
+async function record(button) {
+  const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+  const ctx = new AudioContext();
+  const src = ctx.createMediaStreamSource(stream);
+  const proc = ctx.createScriptProcessor(4096, 1, 1);
+  const chunks = [];
+  proc.onaudioprocess = e => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  src.connect(proc); proc.connect(ctx.destination);
+  await new Promise(done => { button.onclick = done; setTimeout(done, 6000); });
+  proc.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop());
+  const rate = ctx.sampleRate; await ctx.close();
+  const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
+  let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  const n = Math.floor(all.length * 16000 / rate);
+  const pcm = new Int16Array(n);
+  for (let i = 0; i < n; i++) pcm[i] = Math.max(-1, Math.min(1, all[Math.floor(i * rate / 16000)])) * 32767;
+  const head = new DataView(new ArrayBuffer(44));
+  const str = (at, t) => [...t].forEach((ch, i) => head.setUint8(at + i, ch.charCodeAt(0)));
+  str(0, "RIFF"); head.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); head.setUint32(16, 16, true);
+  head.setUint16(20, 1, true); head.setUint16(22, 1, true); head.setUint32(24, 16000, true);
+  head.setUint32(28, 32000, true); head.setUint16(32, 2, true); head.setUint16(34, 16, true);
+  str(36, "data"); head.setUint32(40, n * 2, true);
+  return new Blob([head, pcm], {type: "audio/wav"});
+}
+
+const ORDINALS = [["first", "one", "1"], ["second", "two", "2"], ["third", "three", "3"], ["fourth", "four", "4"]];
+const words = t => String(t).toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+
+// The option the spoken text names, or null: "decline" for a refusal; words all options share do not count.
+function match(text, opts) {
+  const said = new Set(words(text));
+  if (["decline", "cancel", "nevermind", "skip"].some(w => said.has(w))) return "decline";
+  if (opts.length === 2 && typeof opts[0][0] === "boolean") {
+    if (["yes", "yeah", "yep", "sure", "correct", "ok", "okay"].some(w => said.has(w))) return true;
+    if (["no", "nope"].some(w => said.has(w))) return false;  // not "not": "not the left one"
+    return null;  // a yes/no question takes only a clear yes or no
+  }
+  const sets = opts.map(([v, label]) => new Set([...words(label), ...words(v)]));
+  const common = sets.reduce((a, b) => new Set([...a].filter(w => b.has(w))));
+  let scores = sets.map(set => [...set].filter(w => !common.has(w) && said.has(w)).length);
+  // "the first", "number two": only when no option is named by its own words ("the one by the dogs")
+  if (Math.max(...scores) === 0) scores = opts.map((_, i) => (ORDINALS[i] || []).some(w => said.has(w)) ? 1 : 0);
+  const best = Math.max(...scores);
+  return best > 0 && scores.filter(x => x === best).length === 1 ? opts[scores.indexOf(best)][0] : null;
+}
+
 async function answer(id, action, content) {
   await fetch(`/questions/${id}/answer`, {method: "POST", headers: {"Content-Type": "application/json"},
                                            body: JSON.stringify({action, content})});
@@ -68,13 +142,43 @@ function render(q) {
   const single = props.length === 1 && choices(props[0][1]);
   if (single) {  // one choice field: a button per option answers at once
     const [name, p] = props[0];
-    for (const [v, label] of choices(p)) {
+    const opts = choices(p);
+    for (const [v, label] of opts) {
       const b = document.createElement("button");
       b.textContent = label;
       b.onclick = () => answer(q.id, "accept", {[name]: v});
       div.appendChild(b);
     }
+    speak(`${q.message} ${opts.map(o => o[1]).join(", or ")}?`);
+    if (VOICE.stt) {
+      const mic = document.createElement("button");
+      const heard = document.createElement("div");
+      heard.className = "heard";
+      mic.className = "mic";
+      mic.textContent = "🎤 Answer by voice";
+      const listen = async () => {
+        mic.classList.add("rec"); mic.textContent = "⏹ Stop";
+        let text = "";
+        try {
+          const wav = await record(mic);
+          mic.textContent = "…";
+          const r = await fetch("/voice/stt", {method: "POST", headers: {"Content-Type": "audio/wav"}, body: wav});
+          text = r.ok ? (await r.json()).text : "";
+        } catch (e) {}
+        mic.classList.remove("rec"); mic.textContent = "🎤 Answer by voice";
+        mic.onclick = listen;  // record() borrowed the click to stop
+        const m = match(text, opts);
+        if (m === "decline") return answer(q.id, "decline", null);
+        if (m !== null) return answer(q.id, "accept", {[name]: m});
+        heard.textContent = text ? `Heard "${text}": not clear, please click or try again.` : "Heard nothing.";
+        speak("Sorry, I did not understand. Please say it again or click.");
+      };
+      mic.onclick = listen;
+      div.appendChild(mic);
+      div.appendChild(heard);
+    }
   } else {       // general form
+    speak(q.message);
     const form = document.createElement("form");
     for (const [name, p] of props) {
       const l = document.createElement("label");

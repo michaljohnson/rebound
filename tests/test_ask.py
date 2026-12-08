@@ -190,3 +190,73 @@ def test_frames_command_failing_gives_no_cameras(tmp_path):
 
     frames = Frames("exit 3", str(tmp_path / "missing.py"), idle_s=60)  # script file missing, process ends at once
     assert frames.cameras() == [] and frames.proc is None
+
+
+def _fake_speech_server():
+    """TTS: 0.1 s of PCM at 16 kHz with its rate header; STT: answers with the size of the uploaded WAV."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class H(BaseHTTPRequestHandler):
+        def do_POST(self):
+            data = self.rfile.read(int(self.headers["Content-Length"]))
+            if self.path == "/v1/audio/speech/pcm-stream":
+                assert json.loads(data)["input"]
+                self.send_response(200)
+                self.send_header("x-tts-sample-rate", "16000")
+                self.end_headers()
+                self.wfile.write(b"\x00\x00" * 1600)
+            else:
+                assert b'name="file"' in data and b"RIFF" in data
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps({"text": "the left one"}).encode())
+
+        def log_message(self, *a):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, f"http://127.0.0.1:{srv.server_address[1]}"
+
+
+def test_voice_forwards_tts_and_stt():
+    import io
+    import wave
+
+    from rebound.ui.operator_ui import Voice
+
+    speech, url = _fake_speech_server()
+    server = serve("127.0.0.1", 0, None, Voice(url, url))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        assert _get(f"{base}/voice") == {"tts": True, "stt": True}
+        req = urllib.request.Request(f"{base}/voice/tts", data=json.dumps({"text": "Which box?"}).encode(),
+                                     method="POST", headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            assert r.headers["Content-Type"] == "audio/wav"
+            wav = r.read()
+        with wave.open(io.BytesIO(wav)) as w:
+            assert (w.getframerate(), w.getnframes()) == (16000, 1600)
+        req = urllib.request.Request(f"{base}/voice/stt", data=wav, method="POST", headers={"Content-Type": "audio/wav"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            assert json.loads(r.read()) == {"text": "the left one"}
+    finally:
+        server.shutdown()
+        speech.shutdown()
+
+
+def test_voice_off_or_down():
+    from rebound.ui.operator_ui import Voice
+
+    server = serve("127.0.0.1", 0)  # no speech configured
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    down = serve("127.0.0.1", 0, None, Voice("http://127.0.0.1:9", "http://127.0.0.1:9", timeout=2))
+    threading.Thread(target=down.serve_forever, daemon=True).start()
+    try:
+        assert _get(f"http://127.0.0.1:{server.server_address[1]}/voice") == {"tts": False, "stt": False}
+        assert _post(f"http://127.0.0.1:{server.server_address[1]}/voice/tts", {"text": "x"})[0] == 404
+        assert _post(f"http://127.0.0.1:{down.server_address[1]}/voice/tts", {"text": "x"})[0] == 502
+    finally:
+        server.shutdown()
+        down.shutdown()

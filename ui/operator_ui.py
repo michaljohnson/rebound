@@ -1,33 +1,44 @@
 #!/usr/bin/env python3
 """Operator UI: one place where any MCP server can ask the operator a question.
 
-    python3 ui/operator_ui.py [--port 8095] [--frames-cmd CMD --frames-script FILE]
+    python3 ui/operator_ui.py [--port 8095] [--frames-cmd CMD --frames-script FILE] [--tts-url URL --stt-url URL]
 
 MCP clients forward a server's elicitation request with POST /ask and wait for
 the answer; the browser page lists the open questions as forms built from the
 server's flat schema and posts the answer back. Next to them it shows the
 robot's cameras: --frames-cmd is a shell command printing "<camera> <base64
 jpeg>" lines (--frames-script is sent to it as the first stdin line); it runs
-only while a page is open. Standard library only.
+only while a page is open. With --tts-url/--stt-url (speech servers with the
+OpenAI-style API, e.g. Qwen3-TTS and Nemotron ASR) the page reads each question
+out and takes spoken answers; the UI forwards those calls, so the browser needs
+no access of its own. Standard library only.
 
     POST /ask                     {server, message, schema, timeout} -> {action, content}
     GET  /questions               open questions
     POST /questions/<id>/answer   {action: accept|decline|cancel, content}
     GET  /cameras                 camera names with frames
     GET  /stream/<camera>         MJPEG stream
+    GET  /voice                   {tts, stt}: which speech services are configured
+    POST /voice/tts               {text} -> audio/wav
+    POST /voice/stt               audio/wav -> {text}
     GET  /                        the page
 """
 import argparse
 import base64
+import io
 import itertools
 import json
 import subprocess
+import urllib.request
+import uuid
+import wave
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ACTIONS = ("accept", "decline", "cancel")
+MAX_AUDIO = 10 * 1024 * 1024  # bytes; a 6 s answer is ~200 KB, a read-out ~1 MB
 PAGE = (Path(__file__).parent / "operator_ui.html").read_text()
 
 
@@ -135,7 +146,42 @@ class Frames:
                 yield jpg
 
 
-def make_handler(broker: Broker, frames: Frames | None):
+class Voice:
+    """Forwards the page's speech calls to the TTS and STT servers."""
+
+    def __init__(self, tts_url: str | None, stt_url: str | None, timeout: float = 30.0):
+        self.tts_url, self.stt_url, self.timeout = tts_url, stt_url, timeout
+
+    def tts(self, text: str) -> bytes:
+        """WAV of ``text``: the server streams raw 16-bit mono PCM; its rate is in a header."""
+        req = urllib.request.Request(f"{self.tts_url}/v1/audio/speech/pcm-stream", method="POST",
+                                     headers={"Content-Type": "application/json"},
+                                     data=json.dumps({"input": text, "voice": "Ryan", "language": "English",
+                                                      "instruct": "Speak clearly, calm and friendly."}).encode())
+        with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            rate = int(r.headers.get("x-tts-sample-rate", 24000))
+            pcm = r.read(MAX_AUDIO)
+        out = io.BytesIO()
+        with wave.open(out, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes(pcm)
+        return out.getvalue()
+
+    def stt(self, wav: bytes) -> str:
+        boundary = uuid.uuid4().hex
+        body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"answer.wav\"\r\n"
+                f"Content-Type: audio/wav\r\n\r\n").encode() + wav + (
+                f"\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\njson"
+                f"\r\n--{boundary}--\r\n").encode()
+        req = urllib.request.Request(f"{self.stt_url}/v1/audio/transcriptions", data=body, method="POST",
+                                     headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            return json.loads(r.read(65536)).get("text", "")
+
+
+def make_handler(broker: Broker, frames: Frames | None, voice: Voice | None = None):
     page = PAGE.encode()
 
     class Handler(BaseHTTPRequestHandler):
@@ -154,6 +200,8 @@ def make_handler(broker: Broker, frames: Frames | None):
         def do_GET(self):
             if self.path == "/questions":
                 self._send(200, broker.questions())
+            elif self.path == "/voice":
+                self._send(200, {"tts": bool(voice and voice.tts_url), "stt": bool(voice and voice.stt_url)})
             elif self.path == "/cameras":
                 self._send(200, frames.cameras() if frames else [])
             elif self.path.startswith("/stream/") and frames:
@@ -169,6 +217,8 @@ def make_handler(broker: Broker, frames: Frames | None):
                 self._send(200, page, "text/html; charset=utf-8")
 
         def do_POST(self):
+            if self.path in ("/voice/tts", "/voice/stt"):
+                return self._voice()
             try:
                 body = self._body()
                 if self.path == "/ask":
@@ -183,14 +233,31 @@ def make_handler(broker: Broker, frames: Frames | None):
             except (KeyError, ValueError, json.JSONDecodeError) as e:
                 self._send(400, {"error": str(e)})
 
+        def _voice(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > MAX_AUDIO:
+                return self._send(413, {"error": f"more than {MAX_AUDIO} bytes"})
+            data = self.rfile.read(n)
+            try:
+                if self.path == "/voice/tts" and voice and voice.tts_url:
+                    self._send(200, voice.tts(str(json.loads(data)["text"])), "audio/wav")
+                elif self.path == "/voice/stt" and voice and voice.stt_url:
+                    self._send(200, {"text": voice.stt(data)})
+                else:
+                    self._send(404, {"error": "no speech service configured"})
+            except (KeyError, ValueError) as e:
+                self._send(400, {"error": str(e)})
+            except OSError as e:  # speech server down or tunnel missing: the page falls back to clicks
+                self._send(502, {"error": f"speech service not reachable: {e}"})
+
         def log_message(self, *args):
             pass
 
     return Handler
 
 
-def serve(host: str, port: int, frames: Frames | None = None) -> ThreadingHTTPServer:
-    server = ThreadingHTTPServer((host, port), make_handler(Broker(), frames))
+def serve(host: str, port: int, frames: Frames | None = None, voice: Voice | None = None) -> ThreadingHTTPServer:
+    server = ThreadingHTTPServer((host, port), make_handler(Broker(), frames, voice))
     server.daemon_threads = True
     return server
 
@@ -201,10 +268,13 @@ def main():
     p.add_argument("--port", type=int, default=8095)
     p.add_argument("--frames-cmd", help='shell command printing "<camera> <base64 jpeg>" lines; none: no cameras')
     p.add_argument("--frames-script", help="file sent to --frames-cmd as its first stdin line (base64)")
+    p.add_argument("--tts-url", help="text-to-speech server (POST /v1/audio/speech/pcm-stream); none: no read-out")
+    p.add_argument("--stt-url", help="speech-to-text server (POST /v1/audio/transcriptions); none: no microphone")
     a = p.parse_args()
     frames = Frames(a.frames_cmd, a.frames_script) if a.frames_cmd else None
+    voice = Voice(a.tts_url, a.stt_url) if (a.tts_url or a.stt_url) else None
     print(f"operator UI on http://{a.host}:{a.port}  (Ctrl-C to stop)")
-    serve(a.host, a.port, frames).serve_forever()
+    serve(a.host, a.port, frames, voice).serve_forever()
 
 
 if __name__ == "__main__":
