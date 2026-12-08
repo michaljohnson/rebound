@@ -2,8 +2,10 @@
 <html><head><meta charset="utf-8"><title>robot asks</title>
 <style>
   body { margin: 0; font: 16px system-ui, sans-serif; background: #24273a; color: #cad3f5; display: flex; height: 100vh; }
-  #cam { flex: 3; display: flex; align-items: center; justify-content: center; padding: 8px; }
-  #cam img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  #cam { flex: 3; display: flex; flex-direction: column; gap: 8px; padding: 8px; min-width: 0; }
+  #cam figure { flex: 1; margin: 0; position: relative; min-height: 0; }
+  #cam img { width: 100%; height: 100%; object-fit: contain; }
+  #cam figcaption { position: absolute; top: 6px; left: 10px; font-size: 13px; color: #fff; text-shadow: 0 0 3px #000; }
   #side { flex: 2; padding: 16px; overflow-y: auto; border-left: 1px solid #494d64; }
   .q { background: #363a4f; border-radius: 8px; padding: 14px; margin-bottom: 14px; }
   .q.new { outline: 3px solid #f5a97f; }
@@ -17,11 +19,28 @@
   #idle { color: #a5adcb; }
 </style></head>
 <body>
-<div id="cam"><img id="camimg" alt="no camera"></div>
+<div id="cam"></div>
 <div id="side"><h2>Robot asks</h2><div id="list"></div><p id="idle">No open questions.</p></div>
 <script>
-const CAMERA_URL = "__CAMERA_URL__";
-if (CAMERA_URL) document.getElementById("camimg").src = CAMERA_URL; else document.getElementById("cam").remove();
+// One live view per camera, arm first; asking /cameras also starts the frames on the robot side.
+async function cameras() {
+  let names = [];
+  try { names = await (await fetch("/cameras")).json(); } catch (e) {}
+  const cam = document.getElementById("cam");
+  names.sort((a, b) => (a === "arm" ? -1 : b === "arm" ? 1 : a.localeCompare(b)));
+  for (const n of names) {
+    if (cam.querySelector(`[data-cam="${n}"]`)) continue;
+    const f = document.createElement("figure");
+    f.dataset.cam = n;
+    f.innerHTML = `<img alt=""><figcaption></figcaption>`;
+    f.querySelector("img").src = `/stream/${encodeURIComponent(n)}`;
+    f.querySelector("figcaption").textContent = n;
+    cam.appendChild(f);
+  }
+  cam.style.display = cam.children.length ? "" : "none";
+}
+setInterval(cameras, 3000);
+cameras();
 const shown = new Set();
 
 // One field's choices: [value, label] pairs, or null when it is free input.

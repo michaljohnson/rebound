@@ -32,7 +32,7 @@ def asking_server() -> FastMCP:
 
 @pytest.fixture
 def ui():
-    server = serve("127.0.0.1", 0, "")
+    server = serve("127.0.0.1", 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{server.server_address[1]}"
     server.shutdown()
@@ -141,12 +141,45 @@ def test_bad_action_over_http_is_400(ui):
     assert _post(f"{ui}/questions/1/answer", {"action": "maybe"})[0] == 400
 
 
-def test_page_served_with_camera_url():
-    server = serve("127.0.0.1", 0, "http://cam/stream")
+def test_page_served():
+    server = serve("127.0.0.1", 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{server.server_address[1]}/", timeout=5) as r:
-            page = r.read().decode()
-        assert '"http://cam/stream"' in page and "Robot asks" in page
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        with urllib.request.urlopen(f"{base}/", timeout=5) as r:
+            assert "Robot asks" in r.read().decode()
+        assert _get(f"{base}/cameras") == []  # no --frames-cmd: no cameras
     finally:
         server.shutdown()
+
+
+def test_frames_from_command_and_stream(tmp_path):
+    import base64
+    from rebound.ui.operator_ui import Frames
+
+    # Stand-in for the robot side: the script comes as the first stdin line, frames go out per camera.
+    script = tmp_path / "cams.py"
+    script.write_text(
+        "import base64, sys, time\n"
+        "for i in range(200):\n"
+        "    for cam in ('arm', 'front'):\n"
+        "        print(cam, base64.b64encode(b'\\xff\\xd8' + cam.encode() + str(i).encode()).decode(), flush=True)\n"
+        "    time.sleep(0.05)\n")
+    cmd = 'python3 -c "import sys, base64; exec(base64.b64decode(sys.stdin.readline()))"'
+    frames = Frames(cmd, str(script), idle_s=60)
+    server = serve("127.0.0.1", 0, frames)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        for _ in range(100):
+            if _get(f"{base}/cameras") == ["arm", "front"]:
+                break
+            time.sleep(0.05)
+        assert _get(f"{base}/cameras") == ["arm", "front"]
+        with urllib.request.urlopen(f"{base}/stream/front", timeout=5) as r:
+            assert "multipart/x-mixed-replace" in r.headers["Content-Type"]
+            chunk = r.read(400)
+        assert b"--frame" in chunk and b"image/jpeg" in chunk and b"front" in chunk
+    finally:
+        server.shutdown()
+        frames.proc and frames.proc.kill()
