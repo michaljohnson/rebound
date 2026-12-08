@@ -13,6 +13,8 @@ from urllib.parse import urlparse
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 
+from rebound.clients.ask import elicitation_callback
+
 logger = logging.getLogger(__name__)
 
 # 256-color orange; emitted only when stderr is a real TTY so that
@@ -108,6 +110,7 @@ class MCPClient:
         self._exit_stack = AsyncExitStack()
         self._sessions: dict[str, ClientSession] = {}
         self._tools: dict[str, list] = {}  # server_name -> list of MCP Tool objects
+        self.asked: list[dict] = []  # questions servers asked the operator (elicitation)
 
     async def __aenter__(self) -> "MCPClient":
         config = json.loads(self._config_path.read_text())
@@ -134,7 +137,9 @@ class MCPClient:
                 )
                 read_stream, write_stream, _ = transport
                 session = await self._exit_stack.enter_async_context(
-                    ClientSession(read_stream, write_stream)
+                    ClientSession(read_stream, write_stream,
+                                  elicitation_callback=elicitation_callback(
+                                      SERVER_SHORT_NAMES.get(server_name, server_name), self.asked))
                 )
                 await asyncio.wait_for(session.initialize(), timeout=15.0)
 

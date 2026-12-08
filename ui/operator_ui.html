@@ -1,0 +1,113 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>robot asks</title>
+<style>
+  body { margin: 0; font: 16px system-ui, sans-serif; background: #24273a; color: #cad3f5; display: flex; height: 100vh; }
+  #cam { flex: 3; display: flex; align-items: center; justify-content: center; padding: 8px; }
+  #cam img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  #side { flex: 2; padding: 16px; overflow-y: auto; border-left: 1px solid #494d64; }
+  .q { background: #363a4f; border-radius: 8px; padding: 14px; margin-bottom: 14px; }
+  .q.new { outline: 3px solid #f5a97f; }
+  .server { font-size: 12px; color: #a5adcb; text-transform: uppercase; }
+  .msg { font-size: 19px; margin: 6px 0 12px; }
+  button { font-size: 17px; margin: 4px 6px 4px 0; padding: 10px 16px; border: 0; border-radius: 6px; cursor: pointer;
+           background: #8aadf4; color: #181926; }
+  button.no { background: #494d64; color: #cad3f5; }
+  label { display: block; margin: 8px 0 2px; }
+  input, select { font-size: 16px; padding: 6px; width: 100%; box-sizing: border-box; }
+  #idle { color: #a5adcb; }
+</style></head>
+<body>
+<div id="cam"><img id="camimg" alt="no camera"></div>
+<div id="side"><h2>Robot asks</h2><div id="list"></div><p id="idle">No open questions.</p></div>
+<script>
+const CAMERA_URL = "__CAMERA_URL__";
+if (CAMERA_URL) document.getElementById("camimg").src = CAMERA_URL; else document.getElementById("cam").remove();
+const shown = new Set();
+
+// One field's choices: [value, label] pairs, or null when it is free input.
+function choices(p) {
+  if (p.oneOf) return p.oneOf.map(o => [o.const, o.title || String(o.const)]);
+  if (p.enum) return p.enum.map((v, i) => [v, (p.enumNames || [])[i] || String(v)]);
+  if (p.type === "boolean") return [[true, "Yes"], [false, "No"]];
+  return null;
+}
+
+async function answer(id, action, content) {
+  await fetch(`/questions/${id}/answer`, {method: "POST", headers: {"Content-Type": "application/json"},
+                                           body: JSON.stringify({action, content})});
+  refresh();
+}
+
+function render(q) {
+  const div = document.createElement("div");
+  div.className = "q new";
+  div.dataset.id = q.id;
+  div.innerHTML = `<div class="server"></div><div class="msg"></div>`;
+  div.querySelector(".server").textContent = q.server;
+  div.querySelector(".msg").textContent = q.message;
+  const props = Object.entries((q.schema || {}).properties || {});
+  const single = props.length === 1 && choices(props[0][1]);
+  if (single) {  // one choice field: a button per option answers at once
+    const [name, p] = props[0];
+    for (const [v, label] of choices(p)) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.onclick = () => answer(q.id, "accept", {[name]: v});
+      div.appendChild(b);
+    }
+  } else {       // general form
+    const form = document.createElement("form");
+    for (const [name, p] of props) {
+      const l = document.createElement("label");
+      l.textContent = p.title || p.description || name;
+      form.appendChild(l);
+      const opts = choices(p);
+      let el;
+      if (opts) {
+        el = document.createElement("select");
+        for (const [v, label] of opts) { const o = new Option(label, JSON.stringify(v)); el.add(o); }
+      } else {
+        el = document.createElement("input");
+        el.type = (p.type === "number" || p.type === "integer") ? "number" : "text";
+        if (p.type === "number") el.step = "any";
+      }
+      el.name = name;
+      form.appendChild(el);
+    }
+    const ok = document.createElement("button");
+    ok.textContent = "Send";
+    form.appendChild(ok);
+    form.onsubmit = e => {
+      e.preventDefault();
+      const content = {};
+      for (const [name, p] of props) {
+        const el = form.elements[name];
+        if (el.tagName === "SELECT") content[name] = JSON.parse(el.value);
+        else if (p.type === "number" || p.type === "integer") content[name] = Number(el.value);
+        else content[name] = el.value;
+      }
+      answer(q.id, "accept", content);
+    };
+    div.appendChild(form);
+  }
+  const no = document.createElement("button");
+  no.className = "no";
+  no.textContent = "Decline";
+  no.onclick = () => answer(q.id, "decline", null);
+  div.appendChild(no);
+  return div;
+}
+
+async function refresh() {
+  let qs = [];
+  try { qs = await (await fetch("/questions")).json(); } catch (e) { return; }
+  const list = document.getElementById("list");
+  const open = new Set(qs.map(q => q.id));
+  for (const el of [...list.children]) if (!open.has(el.dataset.id)) el.remove();
+  for (const q of qs) if (!shown.has(q.id)) { shown.add(q.id); list.appendChild(render(q)); }
+  document.getElementById("idle").style.display = qs.length ? "none" : "";
+}
+setInterval(refresh, 1000);
+refresh();
+</script>
+</body></html>

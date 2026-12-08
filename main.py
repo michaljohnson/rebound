@@ -134,6 +134,11 @@ async def run_full(task: str, result_detail: str = "reason", recovery: bool = Fa
         print(f"Wall-clock total:          {wall_seconds}s ({wall_seconds / 60:.1f} min)")
         print(f"LLM tokens total:          {result.get('llm_total_tokens', 0)} ({result.get('llm_prompt_tokens', 0)} prompt + {result.get('llm_completion_tokens', 0)} completion)")
         print(f"  of which recovery:       {result.get('recovery_tokens', 0)}")
+        # A person answered (accept or decline): an intervention. cancel = nobody answered in time.
+        answered = [q for q in mcp.asked if q["action"] != "cancel" and "error" not in q]
+        print(f"Operator questions:        {len(mcp.asked)} ({len(answered)} answered by the operator)")
+        for q in mcp.asked:
+            print(f"  {q['server']}: {q['message']} -> {q['action']} {json.dumps(q['content'])}")
 
 
 def main() -> None:
@@ -279,6 +284,7 @@ def main() -> None:
                 "rebound.clients.mcp":     "[mcp]      ",
                 "rebound.recovery.agent":  "[recover]  ",
                 "rebound.recovery.memory": "[memory]   ",
+                "rebound.clients.ask":     "[ask]      ",
             }
 
             def format(self, record: logging.LogRecord) -> str:

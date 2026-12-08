@@ -1,0 +1,152 @@
+"""Asking the operator: an MCP server elicits, the client callback forwards to the operator UI."""
+
+import asyncio
+import json
+import threading
+import time
+import urllib.request
+
+import pytest
+from mcp.server.fastmcp import Context, FastMCP
+from mcp.shared.memory import create_connected_server_and_client_session
+from pydantic import BaseModel
+
+from rebound.clients.ask import elicitation_callback
+from rebound.ui.operator_ui import Broker, serve
+
+
+class Which(BaseModel):
+    box: str
+
+
+def asking_server() -> FastMCP:
+    mcp = FastMCP("test")
+
+    @mcp.tool()
+    async def pick_box(ctx: Context) -> str:
+        r = await ctx.elicit("Two brown boxes. Which one?", Which)
+        return f"{r.action}:{r.data.box}" if r.action == "accept" else r.action
+
+    return mcp
+
+
+@pytest.fixture
+def ui():
+    server = serve("127.0.0.1", 0, "")
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+
+
+def _get(url):
+    with urllib.request.urlopen(url, timeout=5) as r:
+        return json.loads(r.read())
+
+
+def _post(url, body):
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+def operator(url, action, content=None, delay=0.0):
+    """A browser stand-in: waits for the first open question and answers it."""
+    def run():
+        for _ in range(200):
+            qs = _get(f"{url}/questions")
+            if qs:
+                time.sleep(delay)
+                _post(f"{url}/questions/{qs[0]['id']}/answer", {"action": action, "content": content})
+                return
+            time.sleep(0.02)
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    return t
+
+
+async def call(url, timeout=5.0):
+    asked = []
+    async with create_connected_server_and_client_session(
+            asking_server(), elicitation_callback=elicitation_callback("perception", asked, url, timeout)) as s:
+        out = await s.call_tool("pick_box", {})
+    return out.content[0].text, asked
+
+
+def test_accept_reaches_the_server(ui):
+    operator(ui, "accept", {"box": "left"})
+    text, asked = asyncio.run(call(ui))
+    assert text == "accept:left"
+    (q,) = asked
+    assert (q["server"], q["action"], q["content"]) == ("perception", "accept", {"box": "left"})
+    assert q["message"] == "Two brown boxes. Which one?"
+
+
+def test_decline(ui):
+    operator(ui, "decline")
+    text, asked = asyncio.run(call(ui))
+    assert text == "decline" and asked[0]["action"] == "decline" and asked[0]["content"] is None
+
+
+def test_nobody_answers_cancels(ui):
+    text, asked = asyncio.run(call(ui, timeout=0.3))
+    assert text == "cancel" and asked[0]["action"] == "cancel"
+    assert _get(f"{ui}/questions") == []  # the question is gone from the page
+
+
+def test_no_ui_declines_and_server_goes_on():
+    text, asked = asyncio.run(call("http://127.0.0.1:9", timeout=1.0))  # port 9: nothing listens
+    assert text == "decline" and "error" in asked[0]
+
+
+def test_question_shows_server_message_and_schema(ui):
+    seen = {}
+
+    def watch():
+        for _ in range(200):
+            qs = _get(f"{ui}/questions")
+            if qs:
+                seen.update(qs[0])
+                _post(f"{ui}/questions/{qs[0]['id']}/answer", {"action": "cancel"})
+                return
+            time.sleep(0.02)
+
+    threading.Thread(target=watch, daemon=True).start()
+    asyncio.run(call(ui))
+    assert seen["server"] == "perception" and seen["message"].startswith("Two brown boxes")
+    assert "box" in seen["schema"]["properties"]
+
+
+def test_answer_twice_or_unknown_is_refused(ui):
+    b = Broker()
+    out = {}
+    t = threading.Thread(target=lambda: out.update(b.ask("s", "q?", {}, 5)))
+    t.start()
+    while not b.questions():
+        time.sleep(0.01)
+    qid = b.questions()[0]["id"]
+    assert b.answer(qid, "accept", {"x": 1})
+    assert not b.answer(qid, "accept", {"x": 2})
+    t.join()
+    assert out == {"action": "accept", "content": {"x": 1}}
+    assert not b.answer("nope", "accept", {})
+    with pytest.raises(ValueError):
+        b.answer("1", "maybe", None)
+
+
+def test_bad_action_over_http_is_400(ui):
+    assert _post(f"{ui}/questions/1/answer", {"action": "maybe"})[0] == 400
+
+
+def test_page_served_with_camera_url():
+    server = serve("127.0.0.1", 0, "http://cam/stream")
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{server.server_address[1]}/", timeout=5) as r:
+            page = r.read().decode()
+        assert '"http://cam/stream"' in page and "Robot asks" in page
+    finally:
+        server.shutdown()
