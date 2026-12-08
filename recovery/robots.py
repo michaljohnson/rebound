@@ -34,9 +34,12 @@ class Summit:
     async def pose(self) -> str:
         return await self.mcp.call_tool_prefixed("nav2__get_robot_pose", {})
 
+    frame = "map"  # nav2's get_robot_pose frame; updated from each reply
+
     async def where(self) -> tuple[float, float, float]:
-        """x, y, yaw of the base in odom (for memory positions)."""
+        """x, y, yaw of the base in ``self.frame`` (for memory positions)."""
         p = json.loads(await self.pose())
+        self.frame = p.get("frame_id") or self.frame
         return float(p["position"]["x"]), float(p["position"]["y"]), float(p["orientation"]["yaw"])
 
     async def spin(self, radians: float) -> str:

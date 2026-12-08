@@ -1,8 +1,8 @@
 """The recovery agent's memory, through the memory MCP server.
 
 Two uses, no skill changes:
-- where things are: after a successful approach, the object's position (odom)
-  is stored; the agent's recall_object tool returns it as a turn and a
+- where things are: after a successful approach, the object's position (in the
+  frame of the robot's pose) is stored; the agent's recall_object tool returns it as a turn and a
   distance from where the robot stands now.
 - what fixed what: the agent sees past recoveries of the same failure at its
   start, and its own attempt is stored at its end.
@@ -44,7 +44,7 @@ class Memory:
             logger.warning(f"memory: no position to store for '{object_name}': {e!r}")
             return
         await self._call("remember_object", {"name": object_name, "x": round(x + d * math.cos(yaw + b), 3),
-                                             "y": round(y + d * math.sin(yaw + b), 3), "frame": "odom",
+                                             "y": round(y + d * math.sin(yaw + b), 3), "frame": self._frame(),
                                              "source": "approach"})
 
     async def recall_object(self, name: str) -> str:
@@ -56,8 +56,8 @@ class Memory:
         try:
             x, y, yaw = await self.robot.where()
             for m in found.get("matches", []):
-                if m.get("frame") != "odom":  # the robot pose is in odom: another frame gives no turn
-                    m["note"] = f"stored in frame {m.get('frame')!r}, not odom: no turn computed"
+                if m.get("frame") != self._frame():  # a position in another frame gives no turn
+                    m["note"] = f"stored in frame {m.get('frame')!r}, robot pose in {self._frame()!r}: no turn computed"
                     continue
                 off = math.atan2(m["y"] - y, m["x"] - x) - yaw
                 m["turn_deg"] = round(math.degrees(math.atan2(math.sin(off), math.cos(off))), 1)
@@ -65,6 +65,9 @@ class Memory:
         except Exception as e:
             found["note"] = f"no robot pose, turn not computed ({e!r})"
         return json.dumps(found)
+
+    def _frame(self) -> str:
+        return getattr(self.robot, "frame", "odom")
 
     async def recall_fixes(self, skill: str, failure: str) -> dict | None:
         found = await self._call("recall_fixes", {"skill": skill, "failure": failure})
