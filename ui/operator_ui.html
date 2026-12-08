@@ -92,6 +92,8 @@ async function record(button) {
   const rate = ctx.sampleRate; await ctx.close();
   const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
   let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  const peak = all.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+  if (!all.length || peak < 0.01) throw new Error(`silent recording (peak ${peak.toFixed(3)}): check the input device and that the mic is not muted`);
   const n = Math.floor(all.length * 16000 / rate);
   const pcm = new Int16Array(n);
   for (let i = 0; i < n; i++) pcm[i] = Math.max(-1, Math.min(1, all[Math.floor(i * rate / 16000)])) * 32767;
@@ -158,19 +160,21 @@ function render(q) {
       mic.textContent = "🎤 Answer by voice";
       const listen = async () => {
         mic.classList.add("rec"); mic.textContent = "⏹ Stop";
-        let text = "";
+        let text = "", why = "";
         try {
           const wav = await record(mic);
           mic.textContent = "…";
           const r = await fetch("/voice/stt", {method: "POST", headers: {"Content-Type": "audio/wav"}, body: wav});
-          text = r.ok ? (await r.json()).text : "";
-        } catch (e) {}
+          if (r.ok) text = (await r.json()).text;
+          else why = `speech service: HTTP ${r.status}`;
+        } catch (e) { why = e.name === "NotAllowedError" ? "no microphone permission for this page" : (e.message || e.name); }
         mic.classList.remove("rec"); mic.textContent = "🎤 Answer by voice";
         mic.onclick = listen;  // record() borrowed the click to stop
         const m = match(text, opts);
         if (m === "decline") return answer(q.id, "decline", null);
         if (m !== null) return answer(q.id, "accept", {[name]: m});
-        heard.textContent = text ? `Heard "${text}": not clear, please click or try again.` : "Heard nothing.";
+        heard.textContent = text ? `Heard "${text}": not clear, please click or try again.`
+                                 : `Heard nothing: ${why || "empty transcript"}.`;
         speak("Sorry, I did not understand. Please say it again or click.");
       };
       mic.onclick = listen;
