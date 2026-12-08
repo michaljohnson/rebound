@@ -24,6 +24,7 @@ load_dotenv(Path(__file__).parent / ".env")
 
 from rebound.clients.mcp import MCPClient
 from rebound.planner import run_planner
+from rebound.recovery.agent import recover
 from rebound.skills import approach as approach_skill
 from rebound.skills import pick as pick_skill
 from rebound.skills import place as place_skill
@@ -46,6 +47,7 @@ if not LLM_MODEL:
         "rebound/.env and uncomment exactly one LLM_MODEL line."
     )
 PLANNER_MODEL = os.environ.get("PLANNER_MODEL", LLM_MODEL)
+RECOVERY_MODEL = os.environ.get("RECOVERY_MODEL", PLANNER_MODEL)
 
 
 async def test_pick(object_name: str) -> None:
@@ -87,22 +89,33 @@ async def test_place(
 async def test_approach(
     object_name: str,
     next_action: str,
+    recovery: bool = False,
 ) -> None:
     print(f"\n=== Testing approach skill: '{object_name}' (next_action={next_action}) ===")
     async with MCPClient() as mcp:
         t0 = time.perf_counter()
-        result = await approach_skill.run(mcp=mcp, object_name=object_name, next_action=next_action)
+
+        def once():
+            return approach_skill.run(mcp=mcp, object_name=object_name, next_action=next_action)
+
+        result = await once()
+        if recovery and not result.get("success"):
+            args = {"object_name": object_name, "next_action": next_action}
+            result = await recover(mcp, "approach", args, result, rerun=once, model=RECOVERY_MODEL)
         result["wall_seconds"] = round(time.perf_counter() - t0, 2)
         print(f"\n=== Result ===")
         print(json.dumps(result, indent=2))
 
 
-async def run_full(task: str, result_detail: str = "reason") -> None:
+async def run_full(task: str, result_detail: str = "reason", recovery: bool = False, memory: bool = False) -> None:
     print(f"\n=== Task: {task} ===")
-    print(f"Planner: {PLANNER_MODEL}\n")
+    print(f"Planner: {PLANNER_MODEL}")
+    print(f"Recovery: {'on, ' + RECOVERY_MODEL if recovery else 'off (baseline)'}")
+    print(f"Memory:   {'on' if memory else 'off'}\n")
     async with MCPClient() as mcp:
         t0 = time.perf_counter()
-        result = await run_planner(mcp=mcp, task=task, model=PLANNER_MODEL, result_detail=result_detail)
+        result = await run_planner(mcp=mcp, task=task, model=PLANNER_MODEL, result_detail=result_detail,
+                                   recovery=recovery, recovery_model=RECOVERY_MODEL, memory=memory)
         wall_seconds = round(time.perf_counter() - t0, 2)
         print(f"\n=== Final Report ===")
         print(result["summary"])
@@ -110,6 +123,7 @@ async def run_full(task: str, result_detail: str = "reason") -> None:
         print(f"Skill tool calls total:    {result['skill_tool_calls_total']}")
         print(f"Wall-clock total:          {wall_seconds}s ({wall_seconds / 60:.1f} min)")
         print(f"LLM tokens total:          {result.get('llm_total_tokens', 0)} ({result.get('llm_prompt_tokens', 0)} prompt + {result.get('llm_completion_tokens', 0)} completion)")
+        print(f"  of which recovery:       {result.get('recovery_tokens', 0)}")
 
 
 def main() -> None:
@@ -188,6 +202,16 @@ def main() -> None:
         help="What the planner sees of a failed skill: reason only, or reason plus the skill's log lines.",
     )
     parser.add_argument(
+        "--recovery",
+        action="store_true",
+        help="Let the recovery agent try a failed skill before the planner sees it (off = baseline).",
+    )
+    parser.add_argument(
+        "--memory",
+        action="store_true",
+        help="With --recovery: use the memory MCP server (object positions, past fixes).",
+    )
+    parser.add_argument(
         "--verbose", "-v",
         action="store_true",
         help="Enable verbose logging",
@@ -243,6 +267,8 @@ def main() -> None:
                 "rebound.skills.pick":     "[pick]     ",
                 "rebound.skills.place":    "[place]    ",
                 "rebound.clients.mcp":     "[mcp]      ",
+                "rebound.recovery.agent":  "[recover]  ",
+                "rebound.recovery.memory": "[memory]   ",
             }
 
             def format(self, record: logging.LogRecord) -> str:
@@ -293,9 +319,11 @@ def main() -> None:
             args.pads_above_bottom_m,
         ))
     elif args.test_approach:
-        asyncio.run(test_approach(args.test_approach, args.next_action))
+        asyncio.run(test_approach(args.test_approach, args.next_action, args.recovery))
     elif args.task:
-        asyncio.run(run_full(args.task, args.result_detail))
+        if args.memory and not args.recovery:
+            parser.error("--memory needs --recovery (only the recovery agent reads the memory)")
+        asyncio.run(run_full(args.task, args.result_detail, args.recovery, args.memory))
     else:
         parser.error(
             "no action specified — pass --task, --test-pick, --test-place, "

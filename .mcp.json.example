@@ -16,6 +16,10 @@
     "perception-mcp-server": {
       "url": "http://127.0.0.1:8003/mcp",
       "type": "http"
+    },
+    "memory-mcp-server": {
+      "url": "http://127.0.0.1:8004/mcp",
+      "type": "http"
     }
   }
 }

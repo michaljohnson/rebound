@@ -120,6 +120,40 @@ The `pick` skill measures the held object's height from its SAM3 bounding box an
 
 `.env` is loaded automatically via `python-dotenv` from the package root. Run from the parent directory of `rebound/` so the package import resolves.
 
+## Recovery agent (REBOUND)
+
+`--recovery` turns it on; without it the code runs as the baseline skill-based architecture. When a skill fails
+with a recoverable code, `recovery/agent.py` gets the failed result before the planner does. It may call a few
+tools (`recovery/tools.py`: look, segment, pose, spin, backup, clear costmaps, arm to its look pose; which ones
+depends on the failure), then re-runs the skill once or gives up. Limits per recovery, enforced in code: 4 tool
+calls, spins <= 45 deg each and 90 deg in total, backups 0.3 m in total, no gripper; after 90 s no new tool
+starts (a running motion is not cut off). The planner sees the re-run's result, or the first failure, with a
+`recovery` field; an error inside the recovery returns the first failure. Hardware faults (arm, gripper, scene)
+go straight to the planner.
+
+A skill call's `tool_calls_used` (and so `skill_tool_calls_total`) counts every MCP call it caused: the
+skill's, the recovery agent's and the re-run's; `recovery.tool_calls` holds the agent's share.
+
+The agent and its tools are robot-agnostic. `recovery/robots.py` maps the tools to one robot's MCP tools
+(`REBOUND_ROBOT`, default `summit`; description in `recovery/robot_summit.md`). Another robot, or a whole-body
+controller, adds a class there; the agent stays as it is.
+
+```bash
+python3 -m rebound.main --task "..." --recovery
+python3 -m rebound.main --test-approach "green cube" --next-action pick --recovery
+```
+
+**Memory** (`--memory`, needs `--recovery` and `memory-mcp-server` in `.mcp.json`, see `.mcp.json.example`):
+after a successful approach the object's position (odom) goes into the memory server; the agent sees past
+recoveries of the same failure (per tool sequence, how often the re-run then worked), may ask where an object was
+seen (`recall_object`, answered as a turn and a distance from the robot's pose now), and its own attempt is stored.
+Memory is a hint: its errors are logged, never raised. It persists across runs; empty it between experiment
+conditions with `memory-mcp-server --reset`. Server: separate repo `memory_mcp_server`.
+
+Experiment conditions: baseline (no flag), `--recovery`, `--recovery --memory`.
+
+The `mcp` Python package must be < 2 (`streamablehttp_client` was removed in 2.x).
+
 ## How a turn works
 
 1. The planner LLM receives the system prompt (`planner.md`), the user task, and three tool schemas (`approach`, `pick`, `place`).

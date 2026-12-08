@@ -32,6 +32,9 @@ from rebound.clients.llm import (
     wants_tool_use,
 )
 from rebound.clients.mcp import MCPClient
+from rebound.recovery import robots
+from rebound.recovery.agent import recover
+from rebound.recovery.memory import Memory
 from rebound.skills import approach as approach_skill
 from rebound.skills import pick as pick_skill
 from rebound.skills import place as place_skill
@@ -222,6 +225,9 @@ async def run_planner(
     model: str | None = None,
     max_turns: int = 50,
     result_detail: str = "reason",
+    recovery: bool = False,
+    recovery_model: str | None = None,
+    memory: bool = False,
 ) -> dict:
     """Run the planner LLM on a natural-language task.
 
@@ -236,6 +242,10 @@ async def run_planner(
         made internally. Parallels ``subagent_tool_calls_total`` in the
         multi-agent orchestrator so the thesis comparison matrix can
         compare like-with-like across architectures.
+
+        ``recovery``: on a failed skill, let the recovery agent try first
+        (recovery/agent.py). Off = the baseline skill-based architecture.
+        ``memory``: with recovery, use the memory MCP server (recovery/memory.py).
     """
     model = model or _resolve_default_model()
     messages = [
@@ -245,6 +255,12 @@ async def run_planner(
     skill_tool_calls_total = 0
     llm_prompt_tokens = 0
     llm_completion_tokens = 0
+    recovery_tokens = 0
+    mem = None
+    if memory:
+        if not (recovery and mcp.has_server("memory")):
+            raise RuntimeError("memory needs recovery on and memory-mcp-server in .mcp.json")
+        mem = Memory(mcp, robots.robot(mcp))
 
     for turn in range(max_turns):
         logger.info(f"=== PLANNER decision {turn + 1}/{max_turns} ===")
@@ -265,6 +281,7 @@ async def run_planner(
                 "llm_prompt_tokens": llm_prompt_tokens,
                 "llm_completion_tokens": llm_completion_tokens,
                 "llm_total_tokens": llm_prompt_tokens + llm_completion_tokens,
+                "recovery_tokens": recovery_tokens,
                 "success": True,
             }
 
@@ -274,6 +291,19 @@ async def run_planner(
         for tool_call_id, name, args in get_tool_calls(response):
             logger.info(f"-> {name}({json.dumps(args)})")
             result = await _dispatch_skill(mcp, name, args)
+            if recovery and not result.get("success"):
+                result = await recover(
+                    mcp, name, args, result,
+                    rerun=lambda n=name, a=args: _dispatch_skill(mcp, n, a),
+                    model=recovery_model or model,
+                    memory=mem,
+                )
+                rec = result.get("recovery") or {}
+                llm_prompt_tokens += rec.get("llm_prompt_tokens", 0)
+                llm_completion_tokens += rec.get("llm_completion_tokens", 0)
+                recovery_tokens += rec.get("llm_prompt_tokens", 0) + rec.get("llm_completion_tokens", 0)
+            if mem is not None and name == "approach" and result.get("success") and args.get("object_name"):
+                await mem.remember_approach(args["object_name"], result)
             success = result.get("success")
             reason = result.get("reason", "")
             calls = result.get("tool_calls_used", "?")
@@ -298,5 +328,6 @@ async def run_planner(
         "llm_prompt_tokens": llm_prompt_tokens,
         "llm_completion_tokens": llm_completion_tokens,
         "llm_total_tokens": llm_prompt_tokens + llm_completion_tokens,
+        "recovery_tokens": recovery_tokens,
         "success": False,
     }

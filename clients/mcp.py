@@ -79,6 +79,7 @@ SERVER_SHORT_NAMES = {
     "moveit-mcp-server": "moveit",
     "nav2-mcp-server": "nav2",
     "perception-mcp-server": "perception",
+    "memory-mcp-server": "memory",
 }
 
 # Per-server tool-call timeout (seconds). nav2 was originally capped
@@ -113,7 +114,7 @@ class MCPClient:
         servers = config["mcpServers"]
 
         for server_name, server_config in servers.items():
-            # Only connect to the four robot MCP servers; .mcp.json may
+            # Only connect to the robot MCP servers (and memory, if configured); .mcp.json may
             # also contain Claude Code research tools (consensus / paperplain /
             # fetch) which are stdio or remote-https and not relevant to
             # the agents.
@@ -214,6 +215,10 @@ class MCPClient:
         """Prefixed-name variant of `call_tool_raw()`."""
         server_name, tool_name = self.route_tool_call(prefixed_name)
         return await self.call_tool_raw(server_name, tool_name, args)
+
+    def has_server(self, short: str) -> bool:
+        """Whether the server with this short name (e.g. "memory") is connected."""
+        return any(SERVER_SHORT_NAMES.get(n) == short for n in self._sessions)
 
     def route_tool_call(self, prefixed_name: str) -> tuple[str, str]:
         """Route a prefixed tool name to (server_name, tool_name).
