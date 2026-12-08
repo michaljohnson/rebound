@@ -183,3 +183,10 @@ def test_frames_from_command_and_stream(tmp_path):
     finally:
         server.shutdown()
         frames.proc and frames.proc.kill()
+
+
+def test_frames_command_failing_gives_no_cameras(tmp_path):
+    from rebound.ui.operator_ui import Frames
+
+    frames = Frames("exit 3", str(tmp_path / "missing.py"), idle_s=60)  # script file missing, process ends at once
+    assert frames.cameras() == [] and frames.proc is None

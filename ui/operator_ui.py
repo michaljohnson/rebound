@@ -81,11 +81,21 @@ class Frames:
         with self.cond:
             self.seen = time.monotonic()
             if self.proc is None or self.proc.poll() is not None:
-                self.proc = subprocess.Popen(self.cmd, shell=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-                if self.script:
-                    self.proc.stdin.write(base64.b64encode(Path(self.script).read_bytes()) + b"\n")
-                    self.proc.stdin.flush()
-                threading.Thread(target=self._read, args=(self.proc,), daemon=True).start()
+                self.latest.clear()  # frames of an ended process are old
+                proc = None
+                try:
+                    proc = subprocess.Popen(self.cmd, shell=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+                    if self.script:
+                        proc.stdin.write(base64.b64encode(Path(self.script).read_bytes()) + b"\n")
+                        proc.stdin.flush()
+                except OSError as e:  # no cameras rather than a failed page request
+                    print(f"frames command failed: {e!r}", flush=True)
+                    if proc:
+                        proc.kill()
+                    self.proc = None
+                    return
+                self.proc = proc
+                threading.Thread(target=self._read, args=(proc,), daemon=True).start()
 
     def _read(self, proc):
         for line in proc.stdout:
