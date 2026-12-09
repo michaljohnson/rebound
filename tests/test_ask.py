@@ -147,7 +147,7 @@ def test_page_served():
     try:
         base = f"http://127.0.0.1:{server.server_address[1]}"
         with urllib.request.urlopen(f"{base}/", timeout=5) as r:
-            assert "Robot asks" in r.read().decode()
+            assert "SUMMIT XL" in r.read().decode()
         assert _get(f"{base}/cameras") == []  # no --frames-cmd: no cameras
     finally:
         server.shutdown()

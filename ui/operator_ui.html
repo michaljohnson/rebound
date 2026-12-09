@@ -1,95 +1,257 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>robot asks</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summit XL · operator</title>
 <style>
-  body { margin: 0; font: 16px system-ui, sans-serif; background: #24273a; color: #cad3f5; display: flex; height: 100vh; }
-  #cam { flex: 3; display: flex; flex-direction: column; gap: 8px; padding: 8px; min-width: 0; }
-  #cam figure { flex: 1; margin: 0; position: relative; min-height: 0; }
-  #cam img { width: 100%; height: 100%; object-fit: contain; }
-  #cam figcaption { position: absolute; top: 6px; left: 10px; font-size: 13px; color: #fff; text-shadow: 0 0 3px #000; }
-  #side { flex: 2; padding: 16px; overflow-y: auto; border-left: 1px solid #494d64; }
-  .q { background: #363a4f; border-radius: 8px; padding: 14px; margin-bottom: 14px; }
-  .q.new { outline: 3px solid #f5a97f; }
-  .server { font-size: 12px; color: #a5adcb; text-transform: uppercase; }
-  .msg { font-size: 19px; margin: 6px 0 12px; }
-  button { font-size: 17px; margin: 4px 6px 4px 0; padding: 10px 16px; border: 0; border-radius: 6px; cursor: pointer;
-           background: #8aadf4; color: #181926; }
-  button.no { background: #494d64; color: #cad3f5; }
-  label { display: block; margin: 8px 0 2px; }
-  input, select { font-size: 16px; padding: 6px; width: 100%; box-sizing: border-box; }
-  #idle { color: #a5adcb; }
-  #sound, #camsbtn { float: right; font-size: 14px; padding: 6px 10px; }
-  button.mic { background: #f5a97f; }
-  button.mic.rec { background: #ed8796; }
-  .heard { font-size: 14px; color: #a5adcb; margin-top: 6px; }
+  :root {
+    --ground: #06070a; --panel: rgba(16, 18, 23, 0.8); --line: rgba(255, 255, 255, 0.08); --line2: rgba(255, 255, 255, 0.16);
+    --text: #e9ebef; --muted: #9aa1ab; --faint: #6f7680;
+    --blue: #8fb0ff; --green: #8fe3c0; --amber: #f5b85c; --red: #ff6f61; --violet: #b9a2ff;
+    --radius: 14px; --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr; color: var(--text);
+         background: radial-gradient(900px 600px at 28% 38%, #111827 0%, var(--ground) 65%);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: .18em; color: var(--faint); }
+  header { display: flex; align-items: center; gap: 10px; padding: 12px 22px; border-bottom: 1px solid var(--line); }
+  .brand { font-weight: 700; letter-spacing: .28em; font-size: 14px; display: flex; align-items: center; gap: 10px; }
+  .brand i { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, var(--blue) 45%, #0000 72%); }
+  .grow { flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; padding: 5px 12px; border-radius: 99px;
+          border: 1px solid var(--line); color: var(--muted); background: transparent; }
+  button.pill { cursor: pointer; } button.pill.on { color: var(--text); border-color: var(--line2); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 44%); min-height: 0; }
+
+  /* left: voice */
+  .voice { display: flex; flex-direction: column; align-items: center; min-height: 0; padding: 18px 28px 20px; }
+  .orb-wrap { display: grid; grid-template-columns: 110px auto 110px; align-items: center; gap: 22px; margin-top: 10px; }
+  .orb-side { font-size: 11px; line-height: 1.9; text-transform: uppercase; letter-spacing: .2em; color: var(--faint); }
+  .orb-side.l { text-align: right; } .orb-side b { color: var(--text); font-weight: 400; }
+  .orb { width: 200px; height: 200px; border-radius: 50%; position: relative;
+         background: radial-gradient(circle at 38% 32%, #ffffff70 0%, var(--c, var(--blue)) 20%, #0000 70%);
+         box-shadow: 0 0 80px -12px var(--c, var(--blue)); animation: breathe 5s ease-in-out infinite; }
+  .orb::after { content: ""; position: absolute; inset: -16px; border-radius: 50%; border: 2px solid transparent; }
+  .orb.listening { --c: #dfe8ff; animation: pulse .9s ease-in-out infinite; }
+  .orb.thinking, .orb.working { --c: var(--blue); }
+  .orb.working::after, .orb.thinking::after { border-top-color: var(--blue); border-right-color: #8fb0ff55; animation: spin 1.4s linear infinite; }
+  .orb.ready { --c: var(--amber); }
+  .orb.asking { --c: var(--violet); animation: pulse 1.6s ease-in-out infinite; }
+  .orb.done { --c: var(--green); }
+  .orb.failed, .orb.stopped { --c: var(--red); }
+  @keyframes breathe { 50% { transform: scale(1.04); opacity: .85; } }
+  @keyframes pulse { 50% { transform: scale(1.09); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .state { text-align: center; margin: 18px 0 8px; }
+  .state h1 { font-size: 30px; font-weight: 600; margin: 0; letter-spacing: .01em; }
+  #caption { color: var(--muted); margin: 6px auto 0; max-width: 560px; min-height: 1.4em; }
+  #caption.heard { color: var(--text); font-size: 18px; }
+  #caption.heard::before { content: "“"; color: var(--faint); } #caption.heard::after { content: "”"; color: var(--faint); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0; }
+  .chip { font-size: 13px; padding: 6px 14px; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+  .chip:hover { color: var(--text); border-color: var(--line2); }
+  #questions { width: min(620px, 100%); }
+  .history { flex: 1; width: min(620px, 100%); overflow-y: auto; min-height: 40px; display: flex; flex-direction: column; gap: 6px; padding: 6px 0; }
+  .turn { max-width: 85%; padding: 8px 12px; border-radius: 12px; font-size: 14px; }
+  .turn.you { align-self: flex-end; background: #8fb0ff22; border: 1px solid #8fb0ff33; }
+  .turn.robot { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); }
+  .turn.note { align-self: center; color: var(--faint); font-size: 12px; padding: 2px; }
+  .hint { font-size: 13px; color: var(--faint); min-height: 1.4em; text-align: center; margin: 4px 0; }
+  .input { display: flex; gap: 8px; width: min(620px, 100%); background: var(--panel); border: 1px solid var(--line);
+           border-radius: 99px; padding: 6px; }
+  .input input { flex: 1; min-width: 0; background: transparent; border: 0; color: var(--text); font-size: 16px; padding: 0 12px; outline: none; }
+  .btn { border: 0; border-radius: 99px; padding: 10px 18px; font-size: 15px; cursor: pointer; background: var(--blue); color: #0b0d12; font-weight: 600; }
+  .btn:disabled { opacity: .35; cursor: default; }
+  .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 400; }
+  .mic { width: 44px; height: 44px; padding: 0; border-radius: 50%; background: #ffffff14; color: var(--text); font-size: 18px; }
+  .mic.rec { background: var(--red); color: #fff; animation: pulse .9s ease-in-out infinite; }
+
+  /* questions from any MCP server */
+  .q { background: var(--panel); border: 1px solid #b9a2ff55; border-radius: var(--radius); padding: 16px; margin: 8px 0;
+       box-shadow: 0 0 30px -12px var(--violet); }
+  .q .server { font-size: 11px; color: var(--violet); text-transform: uppercase; letter-spacing: .16em; }
+  .q .msg { font-size: 18px; margin: 6px 0 12px; }
+  .q .btn { margin: 4px 6px 4px 0; }
+  .q label { display: block; margin: 8px 0 2px; color: var(--muted); font-size: 13px; }
+  .q input, .q select { font-size: 15px; padding: 8px; width: 100%; background: #0e1016; color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
+  .heard { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+  /* right: the robot */
+  .stage { border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 130px; min-height: 0; overflow-y: auto; }
+  .cameras { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .camera { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #0b0c10; }
+  .camera-head { display: flex; justify-content: space-between; padding: 6px 10px; font-size: 12px; color: var(--muted); }
+  .camera-view { aspect-ratio: 4 / 3; display: grid; place-items: center; color: var(--faint); font-size: 12px; text-align: center; padding: 0 8px; }
+  .camera-view img { width: 100%; height: 100%; object-fit: cover; }
+  .vitals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; margin: 0; }
+  .vitals dt { font-size: 10px; text-transform: uppercase; letter-spacing: .18em; color: var(--faint); }
+  .vitals dd { margin: 2px 0 0; font-size: 14px; }
+  .steps { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 12px 14px; }
+  .steps-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+  #steps { list-style: none; margin: 0; padding: 0; }
+  #steps li { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line); }
+  #steps .ic { font-size: 14px; line-height: 1.5; text-align: center; }
+  #steps .t { font-weight: 600; } #steps .a { color: var(--muted); font-weight: 400; }
+  #steps .d { grid-column: 2 / 4; font-size: 13px; color: var(--muted); }
+  #steps .s { font-size: 12px; color: var(--faint); font-family: var(--mono); }
+  #steps li.recovery { padding-left: 12px; } #steps li.recovery .t { color: var(--amber); }
+  #steps li.ask .t { color: var(--violet); }
+  #steps li.run .ic { animation: spin 1.4s linear infinite; }
+  #steps li.ok .ic { color: var(--green); } #steps li.bad .ic { color: var(--red); }
+  #empty { color: var(--faint); font-size: 13px; padding: 6px 0; }
+  #report { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); white-space: pre-wrap; font-size: 14px; }
+  #report .stats { margin-top: 10px; font: 12px/1.5 var(--mono); color: var(--muted); }
+  .estop-wrap { position: fixed; right: 28px; bottom: 22px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  #stop { width: 92px; height: 92px; border-radius: 50%; cursor: pointer; border: 3px solid #ffffff22;
+          background: radial-gradient(circle at 40% 35%, #ff8a7d, #d8392b); box-shadow: 0 8px 30px -6px #ff5d4d99; }
+  #stop span { display: block; width: 26px; height: 26px; margin: auto; border-radius: 5px; background: #fff; }
+  #stop:disabled { filter: grayscale(.85) brightness(.55); cursor: default; box-shadow: none; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } .stage { border-left: 0; border-top: 1px solid var(--line); }
+                              .orb-wrap { grid-template-columns: 1fr; } .orb-side { display: none; } }
 </style></head>
 <body>
-<div id="cam"></div>
-<div id="side"><button id="sound" class="no" hidden>🔇 Sound off</button><button id="camsbtn" class="no">📷 Cameras off</button><h2>Robot asks</h2><div id="list"></div><p id="idle">No open questions.</p></div>
+<header>
+  <div class="brand"><i></i>SUMMIT XL</div>
+  <div class="grow"></div>
+  <span class="pill"><span class="label">REBOUND</span></span>
+  <span class="pill" id="statepill"><span class="dot"></span><span>Ready</span></span>
+  <button class="pill" id="sound" hidden>🔇 Sound off</button>
+</header>
+<main>
+  <section class="voice" aria-label="Voice">
+    <div class="orb-wrap">
+      <div class="orb-side l">Speak<br>to the<br>robot</div>
+      <div class="orb" id="orb"></div>
+      <div class="orb-side r"><span id="side-listen">Listen</span><br><span id="side-plan">Plan</span><br><span id="side-act">Act</span><br><span id="side-ask">Ask back</span></div>
+    </div>
+    <div class="state" aria-live="polite">
+      <h1 id="state">Ready</h1>
+      <p id="caption">Speak or type a task</p>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div id="questions"></div>
+    <div class="history" id="history" aria-live="polite"></div>
+    <div class="hint" id="hint"></div>
+    <form class="input" id="taskform" autocomplete="off" hidden>
+      <button type="button" class="btn mic" id="mic" title="Speak a task">🎤</button>
+      <input id="taskinput" placeholder="Speak or type a task, e.g. drive to the blue container">
+      <button class="btn" id="startbtn" disabled>Start</button>
+    </form>
+  </section>
+  <section class="stage" aria-label="Robot">
+    <div class="cameras" id="cams">
+      <section class="camera" data-cam="arm"><div class="camera-head"><span>Arm camera</span></div><div class="camera-view">off</div></section>
+      <section class="camera" data-cam="front"><div class="camera-head"><span>Front camera</span></div><div class="camera-view">off</div></section>
+    </div>
+    <div><button class="pill" id="camsbtn">📷 Cameras off</button></div>
+    <dl class="vitals">
+      <div><dt>Task</dt><dd id="vTask">idle</dd></div>
+      <div><dt>Elapsed</dt><dd id="elapsed">–</dd></div>
+      <div><dt>Skills</dt><dd id="vSkills">–</dd></div>
+      <div><dt>Recoveries</dt><dd id="vRec">–</dd></div>
+      <div><dt>Questions</dt><dd id="vAsk">–</dd></div>
+      <div><dt>Voice</dt><dd id="vVoice">–</dd></div>
+    </dl>
+    <div class="steps">
+      <div class="steps-head"><span class="label">Steps</span><span id="taskTitle" style="color:var(--muted);font-size:13px"></span></div>
+      <ul id="steps"></ul>
+      <div id="empty">No task yet.</div>
+      <div id="report"></div>
+    </div>
+  </section>
+</main>
+<div class="estop-wrap">
+  <button id="stop" disabled title="Stops the task (Ctrl-C to the planner). Not an e-stop: keep a hand on the robot's e-stop."><span></span></button>
+  <span class="label">Stop task</span>
+</div>
 <script>
-// One live view per camera, arm first; asking /cameras also starts the frames on the robot side.
-// Off by default: on the robot's 100 Mbit link the full-rate camera topics crowd out the UR connection.
+const $ = id => document.getElementById(id);
+const CHIPS = ["Drive to the blue container", "Approach the brown box", "Put the apple in the blue container"];
+
+// --- state shown by the orb, the pill and the caption ---
+const LABELS = {idle: "Ready", listening: "Listening", thinking: "Transcribing", ready: "Press start",
+                working: "Working", asking: "Question", done: "Finished", failed: "Failed", stopped: "Stopped"};
+const SIDE = {listening: "listen", thinking: "listen", ready: "listen", working: "act", asking: "ask"};
+const COLORS = {listening: "#dfe8ff", thinking: "#8fb0ff", ready: "#f5b85c", working: "#8fb0ff", asking: "#b9a2ff",
+                done: "#8fe3c0", failed: "#ff6f61", stopped: "#ff6f61"};
+let uiState = "idle";
+function setState(s, caption, heard = false) {
+  uiState = s;
+  $("orb").className = "orb " + s;
+  $("state").textContent = LABELS[s] || s;
+  $("statepill").lastElementChild.textContent = LABELS[s] || s;
+  $("statepill").querySelector(".dot").style.background = COLORS[s] || "";
+  for (const k of ["listen", "plan", "act", "ask"]) $(`side-${k}`).style.color = SIDE[s] === k ? "var(--text)" : "";
+  if (caption !== undefined) { $("caption").textContent = caption; $("caption").classList.toggle("heard", heard); }
+}
+
+// --- cameras: off by default (full-rate camera topics crowd the robot's 100 Mbit link) ---
 let camsOn = false;
-document.getElementById("cam").style.display = "none";
-document.getElementById("camsbtn").onclick = () => {
+$("camsbtn").onclick = () => {
   camsOn = !camsOn;
-  document.getElementById("camsbtn").textContent = camsOn ? "📷 Cameras on" : "📷 Cameras off";
+  $("camsbtn").textContent = camsOn ? "📷 Cameras on" : "📷 Cameras off";
+  $("camsbtn").classList.toggle("on", camsOn);
   if (camsOn) cameras();
-  else { document.getElementById("cam").replaceChildren(); document.getElementById("cam").style.display = "none"; }
+  else for (const v of $("cams").querySelectorAll(".camera-view")) v.replaceChildren("off");
 };
 async function cameras() {
   if (!camsOn) return;
   let names = [];
   try { names = await (await fetch("/cameras")).json(); } catch (e) {}
-  const cam = document.getElementById("cam");
-  names.sort((a, b) => (a === "arm" ? -1 : b === "arm" ? 1 : a.localeCompare(b)));
-  for (const n of names) {
-    if (cam.querySelector(`[data-cam="${n}"]`)) continue;
-    const f = document.createElement("figure");
-    f.dataset.cam = n;
-    f.innerHTML = `<img alt=""><figcaption></figcaption>`;
-    f.querySelector("img").src = `/stream/${encodeURIComponent(n)}`;
-    f.querySelector("figcaption").textContent = n;
-    cam.appendChild(f);
+  for (const panel of $("cams").querySelectorAll(".camera")) {
+    const view = panel.querySelector(".camera-view"), n = panel.dataset.cam;
+    if (!names.includes(n)) { if (!view.querySelector("img")) view.textContent = "waiting for frames…"; continue; }
+    if (view.querySelector("img")) continue;
+    const img = document.createElement("img");
+    img.alt = `${n} camera`; img.src = `/stream/${encodeURIComponent(n)}`;
+    view.replaceChildren(img);
   }
-  cam.style.display = cam.children.length ? "" : "none";
 }
 setInterval(cameras, 3000);
-cameras();
-const shown = new Set();
 
-// One field's choices: [value, label] pairs, or null when it is free input.
-function choices(p) {
-  if (p.oneOf) return p.oneOf.map(o => [o.const, o.title || String(o.const)]);
-  if (p.enum) return p.enum.map((v, i) => [v, (p.enumNames || [])[i] || String(v)]);
-  if (p.type === "boolean") return [[true, "Yes"], [false, "No"]];
-  return null;
-}
-
-// --- voice: questions read out (TTS), answers spoken (STT); clicks always work too ---
+// --- voice: read-out (TTS) and speech input (STT); typing and clicks always work too ---
 let VOICE = {tts: false, stt: false};
-let soundOn = false;  // browsers play audio only after a click on the page: the operator turns it on once
+let soundOn = false;  // browsers play audio only after a click on the page
 fetch("/voice").then(r => r.json()).then(v => {
   VOICE = v;
-  const b = document.getElementById("sound");
-  b.hidden = !v.tts;
-  b.onclick = () => { soundOn = !soundOn; b.textContent = soundOn ? "🔊 Sound on" : "🔇 Sound off"; };
-}).catch(() => {});
+  $("sound").hidden = !v.tts;
+  $("sound").onclick = () => {
+    soundOn = !soundOn;
+    $("sound").textContent = soundOn ? "🔊 Sound on" : "🔇 Sound off";
+    $("sound").classList.toggle("on", soundOn);
+  };
+  $("mic").hidden = !v.stt;
+  $("vVoice").textContent = v.stt && v.tts ? "speak + read-out" : v.stt ? "speak" : v.tts ? "read-out" : "off";
+}).catch(() => { $("mic").hidden = true; $("vVoice").textContent = "off"; });
 
-async function speak(text) {
-  if (!VOICE.tts || !soundOn) return;
+function turn(who, text) {  // the conversation under the orb: what you said, what the robot said
+  if (!text) return;
+  const d = document.createElement("div");
+  d.className = `turn ${who}`; d.textContent = text;
+  $("history").appendChild(d);
+  $("history").scrollTop = $("history").scrollHeight;
+}
+
+let speaking = Promise.resolve();
+function speak(text) {  // queued, so read-outs do not talk over each other
+  speaking = speaking.then(() => say(text));
+  return speaking;
+}
+async function say(text) {
+  if (!VOICE.tts || !soundOn || !text) return;
   try {
     const r = await fetch("/voice/tts", {method: "POST", headers: {"Content-Type": "application/json"},
                                          body: JSON.stringify({text})});
     if (!r.ok) return;
     const url = URL.createObjectURL(await r.blob());
     const audio = new Audio(url);
-    audio.onended = () => URL.revokeObjectURL(url);
-    await audio.play();
+    await new Promise(done => { audio.onended = audio.onerror = done; audio.play().catch(done); });
+    URL.revokeObjectURL(url);
   } catch (e) {}
 }
 
-// Record from the microphone until stopped (or 6 s), as 16 kHz 16-bit mono WAV.
-async function record(button) {
+// Record from the microphone until stopped (or maxMs), as 16 kHz 16-bit mono WAV.
+async function record(button, maxMs = 6000) {
   const stream = await navigator.mediaDevices.getUserMedia({audio: true});
   const ctx = new AudioContext();
   const src = ctx.createMediaStreamSource(stream);
@@ -97,7 +259,7 @@ async function record(button) {
   const chunks = [];
   proc.onaudioprocess = e => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
   src.connect(proc); proc.connect(ctx.destination);
-  await new Promise(done => { button.onclick = done; setTimeout(done, 6000); });
+  await new Promise(done => { button.onclick = done; setTimeout(done, maxMs); });
   proc.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop());
   const rate = ctx.sampleRate; await ctx.close();
   const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
@@ -116,6 +278,191 @@ async function record(button) {
   return new Blob([head, pcm], {type: "audio/wav"});
 }
 
+// Speech to text; returns [text, why it failed].
+async function listen(button, maxMs) {
+  try {
+    const wav = await record(button, maxMs);
+    const r = await fetch("/voice/stt", {method: "POST", headers: {"Content-Type": "audio/wav"}, body: wav});
+    if (!r.ok) return ["", `speech service: HTTP ${r.status}`];
+    return [((await r.json()).text || "").trim(), ""];
+  } catch (e) {
+    return ["", e.name === "NotAllowedError" ? "no microphone permission for this page" : (e.message || e.name)];
+  }
+}
+
+// --- the task: spoken or typed, started only by a click ---
+let TASKS = {enabled: false};
+let seen = 0, steps = [], report = null, startedAt = null, lastRunning = false, runId = null, polling = false;
+
+function refreshStart() {
+  $("startbtn").disabled = TASKS.running || !$("taskinput").value.trim();
+}
+$("taskinput").oninput = () => {
+  refreshStart();
+  if (!TASKS.running && $("taskinput").value.trim()) setState("ready", $("taskinput").value.trim(), true);
+};
+for (const c of CHIPS) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "chip"; b.textContent = c;
+  b.onclick = () => { $("taskinput").value = c; $("taskinput").oninput(); $("startbtn").focus(); };
+  $("chips").appendChild(b);
+}
+
+$("mic").onclick = async function micClick() {
+  if (TASKS.running) return;
+  const mic = $("mic");
+  mic.classList.add("rec"); mic.textContent = "⏹";
+  setState("listening", "Listening…");
+  $("hint").textContent = "Say the task, then press ⏹ (stops by itself after 10 s).";
+  const [text, why] = await listen(mic, 10000);
+  mic.classList.remove("rec"); mic.textContent = "🎤"; mic.onclick = micClick;  // record() borrowed the click
+  if (!text) {
+    setState("idle", "Speak or type a task");
+    $("hint").textContent = `Heard nothing: ${why || "empty transcript"}.`;
+    return speak("Sorry, I did not catch that.");
+  }
+  $("taskinput").value = text; refreshStart();
+  setState("ready", text, true);
+  turn("you", text);
+  $("hint").textContent = "Check the text (edit it if needed), then press Start.";
+  speak(`I heard: ${text}. Press start to begin.`);
+};
+
+$("taskform").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("taskinput").value.trim();
+  if (!text || TASKS.running) return;
+  $("startbtn").disabled = true;
+  const r = await fetch("/task", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text})});
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) { $("hint").textContent = `Not started: ${body.error || r.status}`; refreshStart(); return; }
+  startedAt = Date.now();
+  $("report").style.display = "none";
+  $("hint").textContent = "";
+  setState("working", text, true);
+  $("taskTitle").textContent = text;
+  turn("note", "task started");
+  turn("robot", "Starting.");
+  speak("Starting.");
+  poll();
+};
+
+$("stop").onclick = async () => {
+  $("hint").textContent = "Stopping…";
+  let body = {};
+  try {
+    const r = await fetch("/task/stop", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+    body = await r.json();
+  } catch (e) { body = {error: String(e)}; }
+  $("hint").textContent = body.stopped ? "Stop sent: the planner stops (a motion already running may finish; e-stop at hand)."
+                                       : `Stop did not reach the planner: ${body.error || "unknown"}. Use the e-stop if needed.`;
+};
+
+// --- steps from the planner's output (the same lines as in a run's trace.log) ---
+const argsText = a => { try { return Object.values(JSON.parse(a)).join(" · "); } catch (e) { return a; } };
+function parse(line) {
+  let m;
+  const body = line.replace(/^\d\d:\d\d:\d\d /, "");
+  if ((m = body.match(/^\[PLANNER\]\s+-> (\w+)\((.*)\)$/)))
+    steps.push({kind: "skill", title: m[1], args: argsText(m[2]), state: "run", detail: "", t: line.slice(0, 8)});
+  else if ((m = body.match(/^\[PLANNER\]\s+<- (\w+) : (True|False) \((\d+) calls\) ?(.*)$/))) {
+    const s = [...steps].reverse().find(x => x.kind === "skill" && x.title === m[1] && x.state === "run");
+    if (s) { s.state = m[2] === "True" ? "ok" : "bad"; s.detail = m[4]; s.calls = m[3]; }
+  } else if ((m = line.match(/^=== RECOVERY (\w+) \[(\w+)\]/)))
+    steps.push({kind: "recovery", title: `Recovery: ${m[2].replace(/_/g, " ")}`, args: m[1], state: "run", detail: ""});
+  else if ((m = line.match(/^=== RECOVERY done: (.*?)=+\s*$/)) || (m = line.match(/^=== RECOVERY done: (.*)$/))) {
+    const s = [...steps].reverse().find(x => x.kind === "recovery" && x.state === "run");
+    if (s) { s.state = /success/.test(m[1]) ? "ok" : "bad"; s.detail = m[1].trim(); }
+  } else if ((m = body.match(/^\[ask\]\s+(\w+) asks: (.*)$/)))
+    steps.push({kind: "ask", title: "Question", args: m[1], state: "run", detail: m[2]});
+  else if ((m = body.match(/^\[ask\]\s+-> (\w+)(.*)$/))) {
+    const s = [...steps].reverse().find(x => x.kind === "ask" && x.state === "run");
+    if (s) { s.state = m[1] === "accept" ? "ok" : "bad"; s.detail += `  → ${m[1]}${m[2]}`; }
+  } else if (line.startsWith("=== Final Report ===")) report = {text: [], stats: []};
+  else if (report) {
+    if (/^(Planner decisions|Skill tool calls|Wall-clock|LLM tokens|  of which|Operator questions)/.test(line)) report.stats.push(line);
+    else if (!report.stats.length) report.text.push(line);
+  } else if ((m = body.match(/^\[(\w+)\]\s+(.*)$/))) {
+    const s = [...steps].reverse().find(x => x.state === "run");
+    if (s && s.kind !== "ask") s.detail = m[2];  // the newest line of the running skill or recovery
+  }
+}
+const ICONS = {run: "◌", ok: "✓", bad: "✕"};
+function drawSteps() {
+  const ul = $("steps");
+  ul.replaceChildren();
+  for (const s of steps) {
+    const li = document.createElement("li");
+    li.className = `${s.kind} ${s.state}`;
+    li.innerHTML = `<span class="ic"></span><span class="t"></span><span class="s"></span><span class="d"></span>`;
+    li.querySelector(".ic").textContent = ICONS[s.state];
+    li.querySelector(".t").textContent = s.title + " ";
+    const a = document.createElement("span"); a.className = "a"; a.textContent = s.args; li.querySelector(".t").appendChild(a);
+    li.querySelector(".s").textContent = s.calls ? `${s.calls} calls` : (s.t || "");
+    li.querySelector(".d").textContent = s.detail;
+    ul.appendChild(li);
+  }
+  $("empty").style.display = steps.length ? "none" : "";
+  $("vSkills").textContent = steps.filter(s => s.kind === "skill").length;
+  $("vRec").textContent = steps.filter(s => s.kind === "recovery").length;
+  $("vAsk").textContent = steps.filter(s => s.kind === "ask").length;
+  if (report && report.stats.length) {
+    $("report").style.display = "block";
+    $("report").textContent = report.text.join("\n").trim();
+    const st = document.createElement("div"); st.className = "stats"; st.textContent = report.stats.join("\n");
+    $("report").appendChild(st);
+  }
+}
+
+async function poll() {
+  if (polling) return;  // one request at a time, or the same lines come back twice
+  polling = true;
+  try { await pollOnce(); } finally { polling = false; }
+}
+async function pollOnce() {
+  let t;
+  try { t = await (await fetch(`/task?since=${seen}`)).json(); } catch (e) { return; }
+  TASKS = t;
+  $("taskform").hidden = $("chips").hidden = !t.enabled;
+  if (!t.enabled) return;
+  if (t.run !== runId) {  // a new run (from this page or another one): start the steps afresh
+    const first = runId === null;
+    runId = t.run; seen = 0; steps = []; report = null; drawSteps();
+    lastRunning = !first;  // a run that ended before this poll still gets its end shown (failed at once)
+    $("report").style.display = "none";
+    if (!first || t.running) return pollOnce();
+  }
+  for (const line of t.lines) parse(line);
+  seen = t.total;
+  if (t.lines.length) drawSteps();
+  $("stop").disabled = !t.running;
+  $("mic").disabled = t.running;
+  refreshStart();
+  if (t.running && !lastRunning && uiState !== "working") {  // started from another page
+    startedAt = startedAt || Date.now(); setState("working", t.text, true); $("taskTitle").textContent = t.text;
+  }
+  if (t.running && startedAt) $("elapsed").textContent = `${Math.round((Date.now() - startedAt) / 1000)} s`;
+  $("vTask").textContent = t.running ? "running" : t.exit_code === null || t.exit_code === undefined ? "idle"
+                         : t.exit_code === 0 ? "finished" : "ended";
+  if (!t.running && lastRunning) {
+    const said = report ? report.text.join(" ").trim().split(/(?<=\.)\s/)[0] : "";
+    if (t.exit_code === 0) { setState("done", said || "Finished."); turn("robot", said || "Finished."); speak(said || "Finished."); }
+    else if (t.stopped || t.exit_code === -2 || t.exit_code === 130) { setState("stopped", "Stopped."); turn("note", "stopped by the operator"); speak("Stopped."); }
+    else { setState("failed", `The run ended with exit code ${t.exit_code}.`); turn("note", `run ended, exit code ${t.exit_code}`); speak("The run ended with an error."); }
+    $("taskinput").value = ""; refreshStart();
+  }
+  lastRunning = t.running;
+}
+setInterval(poll, 1000);
+poll();
+
+// --- questions from any MCP server (asking back) ---
+function choices(p) {  // one field's choices: [value, label] pairs, or null when it is free input
+  if (p.oneOf) return p.oneOf.map(o => [o.const, o.title || String(o.const)]);
+  if (p.enum) return p.enum.map((v, i) => [v, (p.enumNames || [])[i] || String(v)]);
+  if (p.type === "boolean") return [[true, "Yes"], [false, "No"]];
+  return null;
+}
 const ORDINALS = [["first", "one", "1"], ["second", "two", "2"], ["third", "three", "3"], ["fourth", "four", "4"]];
 const words = t => String(t).toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
 
@@ -145,10 +492,10 @@ async function answer(id, action, content) {
 
 function render(q) {
   const div = document.createElement("div");
-  div.className = "q new";
+  div.className = "q";
   div.dataset.id = q.id;
   div.innerHTML = `<div class="server"></div><div class="msg"></div>`;
-  div.querySelector(".server").textContent = q.server;
+  div.querySelector(".server").textContent = `${q.server} asks`;
   div.querySelector(".msg").textContent = q.message;
   const props = Object.entries((q.schema || {}).properties || {});
   const single = props.length === 1 && choices(props[0][1]);
@@ -157,7 +504,7 @@ function render(q) {
     const opts = choices(p);
     for (const [v, label] of opts) {
       const b = document.createElement("button");
-      b.textContent = label;
+      b.className = "btn"; b.textContent = label;
       b.onclick = () => answer(q.id, "accept", {[name]: v});
       div.appendChild(b);
     }
@@ -166,20 +513,12 @@ function render(q) {
       const mic = document.createElement("button");
       const heard = document.createElement("div");
       heard.className = "heard";
-      mic.className = "mic";
+      mic.className = "btn ghost";
       mic.textContent = "🎤 Answer by voice";
-      const listen = async () => {
-        mic.classList.add("rec"); mic.textContent = "⏹ Stop";
-        let text = "", why = "";
-        try {
-          const wav = await record(mic);
-          mic.textContent = "…";
-          const r = await fetch("/voice/stt", {method: "POST", headers: {"Content-Type": "audio/wav"}, body: wav});
-          if (r.ok) text = (await r.json()).text;
-          else why = `speech service: HTTP ${r.status}`;
-        } catch (e) { why = e.name === "NotAllowedError" ? "no microphone permission for this page" : (e.message || e.name); }
-        mic.classList.remove("rec"); mic.textContent = "🎤 Answer by voice";
-        mic.onclick = listen;  // record() borrowed the click to stop
+      const onMic = async () => {
+        mic.textContent = "⏹ Stop";
+        const [text, why] = await listen(mic, 6000);
+        mic.textContent = "🎤 Answer by voice"; mic.onclick = onMic;  // record() borrowed the click
         const m = match(text, opts);
         if (m === "decline") return answer(q.id, "decline", null);
         if (m !== null) return answer(q.id, "accept", {[name]: m});
@@ -187,7 +526,7 @@ function render(q) {
                                  : `Heard nothing: ${why || "empty transcript"}.`;
         speak("Sorry, I did not understand. Please say it again or click.");
       };
-      mic.onclick = listen;
+      mic.onclick = onMic;
       div.appendChild(mic);
       div.appendChild(heard);
     }
@@ -202,7 +541,7 @@ function render(q) {
       let el;
       if (opts) {
         el = document.createElement("select");
-        for (const [v, label] of opts) { const o = new Option(label, JSON.stringify(v)); el.add(o); }
+        for (const [v, label] of opts) el.add(new Option(label, JSON.stringify(v)));
       } else {
         el = document.createElement("input");
         el.type = (p.type === "number" || p.type === "integer") ? "number" : "text";
@@ -212,7 +551,7 @@ function render(q) {
       form.appendChild(el);
     }
     const ok = document.createElement("button");
-    ok.textContent = "Send";
+    ok.className = "btn"; ok.textContent = "Send"; ok.style.marginTop = "10px";
     form.appendChild(ok);
     form.onsubmit = e => {
       e.preventDefault();
@@ -228,23 +567,27 @@ function render(q) {
     div.appendChild(form);
   }
   const no = document.createElement("button");
-  no.className = "no";
+  no.className = "btn ghost";
   no.textContent = "Decline";
   no.onclick = () => answer(q.id, "decline", null);
   div.appendChild(no);
   return div;
 }
 
+const shown = new Set();
+let stateBeforeQuestion = null;
 async function refresh() {
   let qs = [];
   try { qs = await (await fetch("/questions")).json(); } catch (e) { return; }
-  const list = document.getElementById("list");
+  const list = $("questions");
   const open = new Set(qs.map(q => q.id));
   for (const el of [...list.children]) if (!open.has(el.dataset.id)) el.remove();
   for (const q of qs) if (!shown.has(q.id)) { shown.add(q.id); list.appendChild(render(q)); }
-  document.getElementById("idle").style.display = qs.length ? "none" : "";
+  if (qs.length && uiState !== "asking") { stateBeforeQuestion = [uiState, $("caption").textContent]; setState("asking"); }
+  if (!qs.length && uiState === "asking") setState(...(stateBeforeQuestion || ["working"]));
 }
 setInterval(refresh, 1000);
 refresh();
+setState("idle", "Speak or type a task");
 </script>
 </body></html>
