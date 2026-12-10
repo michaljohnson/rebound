@@ -76,7 +76,7 @@
   .heard { font-size: 13px; color: var(--muted); margin-top: 6px; }
 
   /* right: the robot */
-  .stage { border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 130px; min-height: 0; overflow-y: auto; }
+  .stage { border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 130px; min-height: 0; overflow: hidden; }
   .cameras { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .camera { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #0b0c10; }
   .camera-head { display: flex; justify-content: space-between; padding: 6px 10px; font-size: 12px; color: var(--muted); }
@@ -85,7 +85,8 @@
   .vitals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; margin: 0; }
   .vitals dt { font-size: 10px; text-transform: uppercase; letter-spacing: .18em; color: var(--faint); }
   .vitals dd { margin: 2px 0 0; font-size: 14px; }
-  .steps { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 16px 20px; }
+  .steps { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 16px 20px;
+           flex: 1 1 0; min-height: 120px; overflow-y: auto; }  /* the rest of the page; scrolls inside */
   .steps-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
   #steps { list-style: none; margin: 0; padding: 0; }
   #steps li { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; padding: 12px 0; font-size: 16px; border-top: 1px solid var(--line); }
@@ -97,7 +98,7 @@
   #steps li.ask .t { color: var(--violet); }
   #steps li.run .ic { animation: spin 1.4s linear infinite; }
   #steps li.ok .ic { color: var(--green); } #steps li.bad .ic { color: var(--red); }
-  #steps .lg { grid-column: 2 / 4; margin: 6px 0 0; max-height: 240px; overflow-y: auto; font: 12.5px/1.55 var(--mono);
+  #steps .lg { grid-column: 2 / 4; margin: 6px 0 0; max-height: 150px; overflow-y: auto; font: 12.5px/1.55 var(--mono);
                color: var(--muted); background: #0000002e; border-radius: 8px; padding: 6px 10px; white-space: pre-wrap; }
   #steps .lg .w { color: var(--amber); } #steps .lg .tm { color: var(--faint); }
   #steps li.closed .lg { display: none; } #steps li.has-log .t { cursor: pointer; }
@@ -110,7 +111,7 @@
           background: radial-gradient(circle at 40% 35%, #ff8a7d, #d8392b); box-shadow: 0 8px 30px -6px #ff5d4d99; }
   #stop span { display: block; width: 26px; height: 26px; margin: auto; border-radius: 5px; background: #fff; }
   #stop:disabled { filter: grayscale(.85) brightness(.55); cursor: default; box-shadow: none; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } .stage { border-left: 0; border-top: 1px solid var(--line); }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } .stage { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
                               .orb-wrap { grid-template-columns: 1fr; } .orb-side { display: none; } }
 </style></head>
 <body>
@@ -401,8 +402,8 @@ async function listen(button, maxMs) {
 // --- the task: spoken or typed, started only by a click ---
 let TASKS = {enabled: false};
 let followSteps = true;  // false while the operator has scrolled up to read
-const stageEl = document.querySelector(".stage");  // follows again once scrolled back to the end
-stageEl.addEventListener("scroll", () => { followSteps = stageEl.scrollHeight - stageEl.scrollTop - stageEl.clientHeight < 220; });
+const stepsEl = document.querySelector(".steps");  // follows again once scrolled back to the end
+stepsEl.addEventListener("scroll", () => { followSteps = stepsEl.scrollHeight - stepsEl.scrollTop - stepsEl.clientHeight < 60; });
 let seen = 0, steps = [], report = null, startedAt = null, lastRunning = false, runId = null, polling = false;
 
 function refreshStart() {
@@ -525,8 +526,8 @@ function drawSteps() {
     ul.appendChild(li);
     const lg = li.querySelector(".lg"); if (lg) lg.scrollTop = lg.scrollHeight;  // newest line in view
   }
-  const stage = ul.closest(".stage"), running = steps.some(s => s.state === "run");
-  if (running && stage && followSteps) ul.lastElementChild.scrollIntoView({block: "end"});  // follow the newest step
+  const box = ul.closest(".steps"), running = steps.some(s => s.state === "run");
+  if (running && box && followSteps) box.scrollTop = box.scrollHeight;  // follow the newest step
   $("empty").style.display = steps.length ? "none" : "";
   $("vSkills").textContent = steps.filter(s => s.kind === "skill").length;
   $("vRec").textContent = steps.filter(s => s.kind === "recovery").length;
