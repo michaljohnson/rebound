@@ -24,11 +24,11 @@
   main { display: grid; grid-template-columns: minmax(320px, 36%) minmax(0, 1fr); min-height: 0; }  /* steps side wider */
 
   /* left: voice */
-  .voice { display: flex; flex-direction: column; align-items: center; min-height: 0; padding: 18px 28px 20px; }
+  .voice { display: flex; flex-direction: column; align-items: center; min-height: 0; overflow-y: auto; padding: 18px 28px 20px; }
   .orb-wrap { display: grid; grid-template-columns: 80px auto 80px; align-items: center; gap: 22px; margin-top: 10px; }
   .orb-side { font-size: 11px; line-height: 1.9; text-transform: uppercase; letter-spacing: .2em; color: var(--faint); }
   .orb-side.l { text-align: right; } .orb-side b { color: var(--text); font-weight: 400; }
-  .orb { width: 170px; height: 170px; border-radius: 50%; position: relative;
+  .orb { width: 230px; height: 230px; border-radius: 50%; position: relative;
          box-shadow: 0 0 70px -30px var(--c, var(--blue)); }
   .orb canvas { position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); }
   .orb::after { content: ""; position: absolute; inset: -16px; border-radius: 50%; border: 2px solid transparent; }
@@ -77,32 +77,22 @@
 
   /* right: the robot */
   .stage { border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 130px; min-height: 0; overflow: hidden; }
-  .cameras { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cameras { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }  /* fixed size: a bigger window goes to the steps */
   .camera { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #0b0c10; }
   .camera-head { display: flex; justify-content: space-between; padding: 6px 10px; font-size: 12px; color: var(--muted); }
-  .camera-view { aspect-ratio: 4 / 3; display: grid; place-items: center; color: var(--faint); font-size: 12px; text-align: center; padding: 0 8px; }
+  .camera-view { width: 240px; height: 180px; display: grid; place-items: center; color: var(--faint); font-size: 12px; text-align: center; padding: 0 8px; }
   .camera-view img { width: 100%; height: 100%; object-fit: cover; }
   .vitals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; margin: 0; }
   .vitals dt { font-size: 10px; text-transform: uppercase; letter-spacing: .18em; color: var(--faint); }
   .vitals dd { margin: 2px 0 0; font-size: 14px; }
   .steps { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 16px 20px;
-           flex: 1 1 0; min-height: 120px; overflow-y: auto; }  /* the rest of the page; scrolls inside */
+           flex: 1 1 0; min-height: 120px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff18 transparent; }
+  .steps::-webkit-scrollbar { width: 4px; } .steps::-webkit-scrollbar-thumb { background: #ffffff18; border-radius: 2px; }
   .steps-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
-  #steps { list-style: none; margin: 0; padding: 0; }
-  #steps li { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; padding: 12px 0; font-size: 16px; border-top: 1px solid var(--line); }
-  #steps .ic { font-size: 16px; line-height: 1.5; text-align: center; }
-  #steps .t { font-weight: 600; } #steps .a { color: var(--muted); font-weight: 400; }
-  #steps .d { grid-column: 2 / 4; font-size: 15px; line-height: 1.45; color: var(--muted); }
-  #steps .s { font-size: 13px; color: var(--faint); font-family: var(--mono); }
-  #steps li.recovery { padding-left: 12px; } #steps li.recovery .t { color: var(--amber); }
-  #steps li.ask .t { color: var(--violet); }
-  #steps li.run .ic { animation: spin 1.4s linear infinite; }
-  #steps li.ok .ic { color: var(--green); } #steps li.bad .ic { color: var(--red); }
-  #steps .lg { grid-column: 2 / 4; margin: 6px 0 0; max-height: 150px; overflow-y: auto; font: 12.5px/1.55 var(--mono);
-               color: var(--muted); background: #0000002e; border-radius: 8px; padding: 6px 10px; white-space: pre-wrap; }
-  #steps .lg .w { color: var(--amber); } #steps .lg .tm { color: var(--faint); }
-  #steps li.closed .lg { display: none; } #steps li.has-log .t { cursor: pointer; }
-  #steps li.has-log .t::after { content: " ▾"; color: var(--faint); font-weight: 400; } #steps li.closed .t::after { content: " ▸"; }
+  #term { font: 12.5px/1.6 var(--mono); white-space: pre-wrap; word-break: break-word; color: var(--muted); }
+  #term .tm { color: var(--faint); } #term .plan { color: var(--blue); } #term .call { color: var(--green); font-weight: 600; }
+  #term .ok { color: var(--green); } #term .bad, #term .w { color: var(--amber); }
+  #term .ask { color: var(--violet); } #term .rec { color: var(--amber); font-weight: 600; }
   #empty { color: var(--faint); font-size: 15px; padding: 6px 0; }
   #report { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); white-space: pre-wrap; font-size: 15px; }
   #report .stats { margin-top: 10px; font: 12px/1.5 var(--mono); color: var(--muted); }
@@ -133,6 +123,11 @@
       <h1 id="state">Ready</h1>
       <p id="caption">Speak or type a task</p>
     </div>
+    <div class="cameras" id="cams">
+      <section class="camera" data-cam="arm"><div class="camera-head"><span>Arm camera</span></div><div class="camera-view">off</div></section>
+      <section class="camera" data-cam="front"><div class="camera-head"><span>Front camera</span></div><div class="camera-view">off</div></section>
+    </div>
+    <div><button class="pill" id="camsbtn">📷 Cameras off</button></div>
     <div class="chips" id="chips"></div>
     <div id="questions"></div>
     <div class="history" id="history" aria-live="polite"></div>
@@ -144,11 +139,6 @@
     </form>
   </section>
   <section class="stage" aria-label="Robot">
-    <div class="cameras" id="cams">
-      <section class="camera" data-cam="arm"><div class="camera-head"><span>Arm camera</span></div><div class="camera-view">off</div></section>
-      <section class="camera" data-cam="front"><div class="camera-head"><span>Front camera</span></div><div class="camera-view">off</div></section>
-    </div>
-    <div><button class="pill" id="camsbtn">📷 Cameras off</button></div>
     <dl class="vitals">
       <div><dt>Task</dt><dd id="vTask">idle</dd></div>
       <div><dt>Elapsed</dt><dd id="elapsed">–</dd></div>
@@ -158,8 +148,8 @@
       <div><dt>Voice</dt><dd id="vVoice">–</dd></div>
     </dl>
     <div class="steps">
-      <div class="steps-head"><span class="label">Steps</span><span id="taskTitle" style="color:var(--muted);font-size:13px"></span></div>
-      <ul id="steps"></ul>
+      <div class="steps-head"><span class="label">Log</span><span id="taskTitle" style="color:var(--muted);font-size:13px"></span></div>
+      <div id="term"></div>
       <div id="empty">No task yet.</div>
       <div id="report"></div>
     </div>
@@ -176,17 +166,27 @@ const CHIPS = ["Drive to the blue container", "Approach the brown box", "Put the
 // --- state shown by the orb, the pill and the caption ---
 const LABELS = {idle: "Ready", listening: "Listening", thinking: "Transcribing", ready: "Press start",
                 working: "Working", asking: "Question", done: "Finished", failed: "Failed", stopped: "Stopped"};
-const SIDE = {listening: "listen", thinking: "listen", ready: "listen", working: "act", asking: "ask"};
-const COLORS = {listening: "#dfe8ff", thinking: "#8fb0ff", ready: "#f5b85c", working: "#8fb0ff", asking: "#b9a2ff",
+const SIDE = {listening: "listen", thinking: "listen", ready: "listen", working: "plan", asking: "ask"};
+// Listen / Plan / Act / Ask back light up in the colour their lines have in the log.
+const SIDECOL = {listen: "var(--text)", plan: "var(--blue)", act: "var(--green)", ask: "var(--violet)"};
+let phase = "plan";  // while working: plan (the planner decides) or act (a skill runs), from the log lines
+function lightSide(k) {
+  for (const x of Object.keys(SIDECOL)) {
+    const el = $(`side-${x}`); const on = x === k;
+    el.style.color = on ? SIDECOL[x] : ""; el.style.textShadow = on ? `0 0 12px ${SIDECOL[x]}` : "";
+  }
+}
+const COLORS = {idle: "#8fe3c0", listening: "#dfe8ff", thinking: "#8fb0ff", ready: "#f5b85c", working: "#8fb0ff", asking: "#b9a2ff",
                 done: "#8fe3c0", failed: "#ff6f61", stopped: "#ff6f61"};
 let uiState = "idle";
 function setState(s, caption, heard = false) {
   uiState = s;
   $("orb").className = "orb " + s;
   $("state").textContent = LABELS[s] || s;
+  $("state").style.color = s === "idle" ? COLORS.idle : "";  // Ready in green
   $("statepill").lastElementChild.textContent = LABELS[s] || s;
   $("statepill").querySelector(".dot").style.background = COLORS[s] || "";
-  for (const k of ["listen", "plan", "act", "ask"]) $(`side-${k}`).style.color = SIDE[s] === k ? "var(--text)" : "";
+  lightSide(s === "working" ? phase : SIDE[s]);
   if (caption !== undefined) { $("caption").textContent = caption; $("caption").classList.toggle("heard", heard); }
 }
 
@@ -348,8 +348,31 @@ async function say(text) {
   } catch (e) {}
 }
 
+// 16 kHz 16-bit mono WAV from Float32 chunks at the given sample rate.
+function wavOf(chunks, rate) {
+  const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
+  let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  const n = Math.floor(all.length * 16000 / rate);
+  const pcm = new Int16Array(n);
+  for (let i = 0; i < n; i++) pcm[i] = Math.max(-1, Math.min(1, all[Math.floor(i * rate / 16000)])) * 32767;
+  const head = new DataView(new ArrayBuffer(44));
+  const str = (at, t) => [...t].forEach((ch, i) => head.setUint8(at + i, ch.charCodeAt(0)));
+  str(0, "RIFF"); head.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); head.setUint32(16, 16, true);
+  head.setUint16(20, 1, true); head.setUint16(22, 1, true); head.setUint32(24, 16000, true);
+  head.setUint32(28, 32000, true); head.setUint16(32, 2, true); head.setUint16(34, 16, true);
+  str(36, "data"); head.setUint32(40, n * 2, true);
+  return [new Blob([head, pcm], {type: "audio/wav"}), all];
+}
+
+async function stt(wav) {
+  const r = await fetch("/voice/stt", {method: "POST", headers: {"Content-Type": "audio/wav"}, body: wav});
+  if (!r.ok) throw new Error(`speech service: HTTP ${r.status}`);
+  return ((await r.json()).text || "").trim();
+}
+
 // Record from the microphone until stopped (or maxMs), as 16 kHz 16-bit mono WAV.
-async function record(button, maxMs = 6000) {
+// onPartial(text): what was heard so far, transcribed about every 1.5 s while recording.
+async function record(button, maxMs = 6000, onPartial = null) {
   const stream = await navigator.mediaDevices.getUserMedia({audio: true});
   const ctx = new AudioContext();
   const src = ctx.createMediaStreamSource(stream);
@@ -367,33 +390,27 @@ async function record(button, maxMs = 6000) {
     orbLvl = Math.max(Math.min(1, rms * 6), orbLvl * .85);
     requestAnimationFrame(tick);
   })();
+  let busy = false;  // one partial request at a time; a slow service just gives fewer updates
+  const partial = onPartial && setInterval(async () => {
+    if (busy || !live || !chunks.length) return;
+    busy = true;
+    try { const text = await stt(wavOf(chunks.slice(), ctx.sampleRate)[0]); if (live && text) onPartial(text); }
+    catch (e) {} finally { busy = false; }
+  }, 1500);
   await new Promise(done => { button.onclick = done; setTimeout(done, maxMs); });
-  live = false; orbLvl = 0;
+  live = false; orbLvl = 0; clearInterval(partial);
   proc.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop());
   const rate = ctx.sampleRate; await ctx.close();
-  const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
-  let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  const [wav, all] = wavOf(chunks, rate);
   const peak = all.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
   if (!all.length || peak < 0.01) throw new Error(`silent recording (peak ${peak.toFixed(3)}): check the input device and that the mic is not muted`);
-  const n = Math.floor(all.length * 16000 / rate);
-  const pcm = new Int16Array(n);
-  for (let i = 0; i < n; i++) pcm[i] = Math.max(-1, Math.min(1, all[Math.floor(i * rate / 16000)])) * 32767;
-  const head = new DataView(new ArrayBuffer(44));
-  const str = (at, t) => [...t].forEach((ch, i) => head.setUint8(at + i, ch.charCodeAt(0)));
-  str(0, "RIFF"); head.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); head.setUint32(16, 16, true);
-  head.setUint16(20, 1, true); head.setUint16(22, 1, true); head.setUint32(24, 16000, true);
-  head.setUint32(28, 32000, true); head.setUint16(32, 2, true); head.setUint16(34, 16, true);
-  str(36, "data"); head.setUint32(40, n * 2, true);
-  return new Blob([head, pcm], {type: "audio/wav"});
+  return wav;
 }
 
 // Speech to text; returns [text, why it failed].
-async function listen(button, maxMs) {
+async function listen(button, maxMs, onPartial = null) {
   try {
-    const wav = await record(button, maxMs);
-    const r = await fetch("/voice/stt", {method: "POST", headers: {"Content-Type": "audio/wav"}, body: wav});
-    if (!r.ok) return ["", `speech service: HTTP ${r.status}`];
-    return [((await r.json()).text || "").trim(), ""];
+    return [await stt(await record(button, maxMs, onPartial)), ""];
   } catch (e) {
     return ["", e.name === "NotAllowedError" ? "no microphone permission for this page" : (e.message || e.name)];
   }
@@ -426,9 +443,12 @@ $("mic").onclick = async function micClick() {
   mic.classList.add("rec"); mic.textContent = "⏹";
   setState("listening", "Listening…");
   $("hint").textContent = "Say the task, then press ⏹ (stops by itself after 10 s).";
-  const [text, why] = await listen(mic, 10000);
+  const [text, why] = await listen(mic, 10000, heard => {  // live: what it hears so far
+    $("taskinput").value = heard; $("caption").textContent = `“${heard}…”`;
+  });
   mic.classList.remove("rec"); mic.textContent = "🎤"; mic.onclick = micClick;  // record() borrowed the click
   if (!text) {
+    $("taskinput").value = ""; refreshStart();  // no half-heard text left behind
     setState("idle", "Speak or type a task");
     $("hint").textContent = `Heard nothing: ${why || "empty transcript"}.`;
     return speak("Sorry, I did not catch that.");
@@ -499,36 +519,32 @@ function parse(line) {
     if (s) s.lines.push({t: line.slice(0, 8), text: m[2], warn: /WARNING|FAILED|error|refused/i.test(m[2])});
   }
 }
-const ICONS = {run: "◌", ok: "✓", bad: "✕"};
+// One terminal: every log line as the planner writes it, coloured by kind.
+function termLine(line) {
+  if (report || line.startsWith("=== Final Report ===")) return;  // the report has its own box below
+  const row = document.createElement("div");
+  const body = line.replace(/^\d\d:\d\d:\d\d /, "");
+  row.className = /^=== PLANNER decision/.test(line) ? "plan"
+    : /^\[PLANNER\]\s+-> /.test(body) ? "call"
+    : /^\[PLANNER\].*<- \w+ : True/.test(body) ? "ok"
+    : /^\[PLANNER\].*<- \w+ : False/.test(body) ? "bad"
+    : /^=== RECOVERY/.test(line) ? "rec"
+    : /^\[ask\]/.test(body) ? "ask"
+    : /WARNING|FAILED|error|refused/i.test(line) ? "w" : "";
+  if (body !== line) {
+    const tm = document.createElement("span"); tm.className = "tm"; tm.textContent = line.slice(0, 9);
+    row.append(tm, body);
+  } else row.textContent = line;
+  $("term").appendChild(row);
+  // live phase for the side labels: a skill call starts Act, its result or a new decision is Plan again
+  if (row.className === "call") phase = "act";
+  else if (row.className === "plan" || row.className === "ok" || row.className === "bad") phase = "plan";
+  if (uiState === "working") lightSide(row.className === "ask" ? "ask" : phase);
+}
 function drawSteps() {
-  const ul = $("steps");
-  ul.replaceChildren();
-  for (const s of steps) {
-    const li = document.createElement("li");
-    li.className = `${s.kind} ${s.state}`;
-    li.innerHTML = `<span class="ic"></span><span class="t"></span><span class="s"></span><span class="d"></span>`;
-    li.querySelector(".ic").textContent = ICONS[s.state];
-    li.querySelector(".t").textContent = s.title + " ";
-    const a = document.createElement("span"); a.className = "a"; a.textContent = s.args; li.querySelector(".t").appendChild(a);
-    li.querySelector(".s").textContent = s.calls ? `${s.calls} calls` : (s.t || "");
-    li.querySelector(".d").textContent = s.detail;
-    if (s.lines && s.lines.length) {
-      const lg = document.createElement("div"); lg.className = "lg";
-      for (const l of s.lines) {
-        const row = document.createElement("div"); if (l.warn) row.className = "w";
-        const tm = document.createElement("span"); tm.className = "tm"; tm.textContent = l.t + "  ";
-        row.append(tm, l.text); lg.appendChild(row);
-      }
-      li.appendChild(lg); li.classList.add("has-log");
-      if (!(s.open ?? s.state === "run")) li.classList.add("closed");
-      li.querySelector(".t").onclick = () => { s.open = li.classList.contains("closed"); drawSteps(); };
-    }
-    ul.appendChild(li);
-    const lg = li.querySelector(".lg"); if (lg) lg.scrollTop = lg.scrollHeight;  // newest line in view
-  }
-  const box = ul.closest(".steps"), running = steps.some(s => s.state === "run");
-  if (running && box && followSteps) box.scrollTop = box.scrollHeight;  // follow the newest step
-  $("empty").style.display = steps.length ? "none" : "";
+  const box = document.querySelector(".steps");
+  if (followSteps) box.scrollTop = box.scrollHeight;  // newest line in view, unless scrolled up to read
+  $("empty").style.display = $("term").childElementCount ? "none" : "";
   $("vSkills").textContent = steps.filter(s => s.kind === "skill").length;
   $("vRec").textContent = steps.filter(s => s.kind === "recovery").length;
   $("vAsk").textContent = steps.filter(s => s.kind === "ask").length;
@@ -553,12 +569,12 @@ async function pollOnce() {
   if (!t.enabled) return;
   if (t.run !== runId) {  // a new run (from this page or another one): start the steps afresh
     const first = runId === null;
-    runId = t.run; seen = 0; steps = []; report = null; drawSteps();
+    runId = t.run; seen = 0; steps = []; report = null; phase = "plan"; $("term").replaceChildren(); drawSteps();
     lastRunning = !first;  // a run that ended before this poll still gets its end shown (failed at once)
     $("report").style.display = "none";
     if (!first || t.running) return pollOnce();
   }
-  for (const line of t.lines) parse(line);
+  for (const line of t.lines) { parse(line); termLine(line); }
   seen = t.total;
   if (t.lines.length) drawSteps();
   $("stop").disabled = !t.running;
@@ -643,7 +659,7 @@ function render(q) {
       mic.textContent = "🎤 Answer by voice";
       const onMic = async () => {
         mic.textContent = "⏹ Stop";
-        const [text, why] = await listen(mic, 6000);
+        const [text, why] = await listen(mic, 6000, h => { heard.textContent = `Hearing: “${h}…”`; });
         mic.textContent = "🎤 Answer by voice"; mic.onclick = onMic;  // record() borrowed the click
         const m = match(text, opts);
         if (m === "decline") return answer(q.id, "decline", null);
