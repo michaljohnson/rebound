@@ -21,36 +21,24 @@
           border: 1px solid var(--line); color: var(--muted); background: transparent; }
   button.pill { cursor: pointer; } button.pill.on { color: var(--text); border-color: var(--line2); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 44%); min-height: 0; }
+  main { display: grid; grid-template-columns: minmax(320px, 36%) minmax(0, 1fr); min-height: 0; }  /* steps side wider */
 
   /* left: voice */
   .voice { display: flex; flex-direction: column; align-items: center; min-height: 0; padding: 18px 28px 20px; }
-  .orb-wrap { display: grid; grid-template-columns: 110px auto 110px; align-items: center; gap: 22px; margin-top: 10px; }
+  .orb-wrap { display: grid; grid-template-columns: 80px auto 80px; align-items: center; gap: 22px; margin-top: 10px; }
   .orb-side { font-size: 11px; line-height: 1.9; text-transform: uppercase; letter-spacing: .2em; color: var(--faint); }
   .orb-side.l { text-align: right; } .orb-side b { color: var(--text); font-weight: 400; }
-  .orb { width: 200px; height: 200px; border-radius: 50%; position: relative; --lvl: 0;
-         background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c, var(--blue)) 22%, #0000) 0%, #0000 68%);
-         box-shadow: 0 0 80px -12px var(--c, var(--blue)); animation: breathe 5s ease-in-out infinite; }
+  .orb { width: 170px; height: 170px; border-radius: 50%; position: relative;
+         box-shadow: 0 0 70px -30px var(--c, var(--blue)); }
+  .orb canvas { position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); }
   .orb::after { content: ""; position: absolute; inset: -16px; border-radius: 50%; border: 2px solid transparent; }
-  /* the brain: outline and folds drawn in the state colour */
-  .brain { position: absolute; inset: 26px; width: calc(100% - 52px); height: calc(100% - 52px); fill: none;
-           stroke: var(--c, var(--blue)); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
-           filter: drop-shadow(0 0 6px var(--c, var(--blue))); }
-  .brain .outline { fill: var(--c, var(--blue)); fill-opacity: .1; }
-  .orb.working .fold, .orb.thinking .fold { stroke-dasharray: 5 9; animation: fire 1.1s linear infinite; }
-  /* listening: --lvl (0..1) is the microphone level, set while recording, so the brain moves with the voice */
-  .orb.listening { --c: #dfe8ff; animation: none; transform: scale(calc(1 + var(--lvl) * .16));
-                   box-shadow: 0 0 calc(60px + var(--lvl) * 140px) -12px var(--c); transition: transform .08s, box-shadow .08s; }
-  .orb.listening::before { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 2px solid var(--c);
-                           opacity: calc(.15 + var(--lvl) * .85); transform: scale(calc(1 + var(--lvl) * .3)); transition: transform .08s, opacity .08s; }
-  @keyframes fire { to { stroke-dashoffset: -28; } }
+  .orb.listening { --c: #dfe8ff; }
   .orb.thinking, .orb.working { --c: var(--blue); }
   .orb.working::after, .orb.thinking::after { border-top-color: var(--blue); border-right-color: #8fb0ff55; animation: spin 1.4s linear infinite; }
   .orb.ready { --c: var(--amber); }
-  .orb.asking { --c: var(--violet); animation: pulse 1.6s ease-in-out infinite; }
+  .orb.asking { --c: var(--violet); }
   .orb.done { --c: var(--green); }
   .orb.failed, .orb.stopped { --c: var(--red); }
-  @keyframes breathe { 50% { transform: scale(1.04); opacity: .85; } }
   @keyframes pulse { 50% { transform: scale(1.09); } }
   @keyframes spin { to { transform: rotate(360deg); } }
   .state { text-align: center; margin: 18px 0 8px; }
@@ -97,20 +85,20 @@
   .vitals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; margin: 0; }
   .vitals dt { font-size: 10px; text-transform: uppercase; letter-spacing: .18em; color: var(--faint); }
   .vitals dd { margin: 2px 0 0; font-size: 14px; }
-  .steps { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 12px 14px; }
+  .steps { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 16px 20px; }
   .steps-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
   #steps { list-style: none; margin: 0; padding: 0; }
-  #steps li { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line); }
-  #steps .ic { font-size: 14px; line-height: 1.5; text-align: center; }
+  #steps li { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; padding: 12px 0; font-size: 16px; border-top: 1px solid var(--line); }
+  #steps .ic { font-size: 16px; line-height: 1.5; text-align: center; }
   #steps .t { font-weight: 600; } #steps .a { color: var(--muted); font-weight: 400; }
-  #steps .d { grid-column: 2 / 4; font-size: 13px; color: var(--muted); }
-  #steps .s { font-size: 12px; color: var(--faint); font-family: var(--mono); }
+  #steps .d { grid-column: 2 / 4; font-size: 15px; line-height: 1.45; color: var(--muted); }
+  #steps .s { font-size: 13px; color: var(--faint); font-family: var(--mono); }
   #steps li.recovery { padding-left: 12px; } #steps li.recovery .t { color: var(--amber); }
   #steps li.ask .t { color: var(--violet); }
   #steps li.run .ic { animation: spin 1.4s linear infinite; }
   #steps li.ok .ic { color: var(--green); } #steps li.bad .ic { color: var(--red); }
-  #empty { color: var(--faint); font-size: 13px; padding: 6px 0; }
-  #report { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); white-space: pre-wrap; font-size: 14px; }
+  #empty { color: var(--faint); font-size: 15px; padding: 6px 0; }
+  #report { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); white-space: pre-wrap; font-size: 15px; }
   #report .stats { margin-top: 10px; font: 12px/1.5 var(--mono); color: var(--muted); }
   .estop-wrap { position: fixed; right: 28px; bottom: 22px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
   #stop { width: 92px; height: 92px; border-radius: 50%; cursor: pointer; border: 3px solid #ffffff22;
@@ -132,17 +120,7 @@
   <section class="voice" aria-label="Voice">
     <div class="orb-wrap">
       <div class="orb-side l">Speak<br>to the<br>robot</div>
-      <div class="orb" id="orb">
-        <svg class="brain" viewBox="0 0 100 100" aria-hidden="true">
-          <path class="outline" d="M30 72C18 70 12 60 14 50C10 42 14 30 24 27C27 18 38 13 47 16C54 11 66 12 71 19C81 19 89 28 87 38C92 45 89 57 81 60C79 68 70 73 62 71C58 76 50 77 46 73L44 82C43 85 39 85 39 82L40 72C37 73 33 73 30 72Z"/>
-          <path class="fold" d="M47 16C46 24 50 30 48 38"/>
-          <path class="fold" d="M28 40C34 36 40 40 46 36"/>
-          <path class="fold" d="M52 26C54 32 60 34 66 30"/>
-          <path class="fold" d="M22 54C30 50 36 56 44 52C50 49 56 53 62 50"/>
-          <path class="fold" d="M66 42C72 40 76 44 82 42"/>
-          <path class="fold" d="M36 63C42 60 48 64 54 61"/>
-        </svg>
-      </div>
+      <div class="orb" id="orb"><canvas id="orbcv" width="480" height="480"></canvas></div>
       <div class="orb-side r"><span id="side-listen">Listen</span><br><span id="side-plan">Plan</span><br><span id="side-act">Act</span><br><span id="side-ask">Ask back</span></div>
     </div>
     <div class="state" aria-live="polite">
@@ -205,6 +183,99 @@ function setState(s, caption, heard = false) {
   for (const k of ["listen", "plan", "act", "ask"]) $(`side-${k}`).style.color = SIDE[s] === k ? "var(--text)" : "";
   if (caption !== undefined) { $("caption").textContent = caption; $("caption").classList.toggle("heard", heard); }
 }
+
+// --- the orb: a dust of points on a sphere, bright along moving folds and at the rim; it swells with the voice ---
+// MOTION per state: [fold depth, speed]. orbLvl (0..1) is the microphone level, set by record().
+const MOTION = {idle: [.05, .25], listening: [.07, .5], thinking: [.07, 1.1], ready: [.05, .3], working: [.06, .8],
+                asking: [.09, .5], done: [.04, .25], failed: [.14, 1.6], stopped: [.02, .08]};
+// The same fold field drives both renderers: on the graphics card (WebGL, ~26k points) and, without WebGL, on the
+// CPU (2D canvas, 3.2k points). f: a pattern that drifts over the sphere; points near its zero line form the streaks.
+let orbLvl = 0, orbT = 0, orbPhase = 0, orbLast = performance.now(), orbDepth = .05, orbSpeed = .25;
+const rgb = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+function sphere(n) {  // x, y, z, seed per point: golden-angle spiral, in a thin shell
+  const a = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const y = 1 - 2 * (i + .5) / n, r = Math.sqrt(1 - y * y), t = i * 2.39996, d = 1 + (Math.random() - .5) * .05;
+    a.set([Math.cos(t) * r * d, y * d, Math.sin(t) * r * d, Math.random()], i * 4);
+  }
+  return a;
+}
+const ORB_GLSL_V = `attribute vec4 p;
+uniform float t, depth, lvl, rot, px, clock, scale;
+varying float va, vf, vr;
+void main() {
+  float f = sin(4.0*p.x + t + 2.0*sin(3.0*p.y + 0.7*t)) * cos(3.0*p.z - 0.8*t + sin(2.0*p.x - 0.5*t))
+          + 0.45*sin(7.0*p.y - 1.3*t + 3.0*sin(2.0*p.z + 0.4*t));
+  float fold = exp(-f*f/0.008);
+  vec3 q = p.xyz * (1.0 + depth*(0.5*f + fold) + lvl*0.05*sin(p.w*6.283 + clock*14.0));
+  float c = cos(rot), s = sin(rot);
+  q = vec3(q.x*c + q.z*s, q.y, q.z*c - q.x*s);                 // turn about the vertical axis,
+  q = vec3(q.x, q.y*0.94 - q.z*0.34, q.y*0.34 + q.z*0.94);     // seen from slightly above
+  float rim = max(0.0, 1.0 - abs(q.z));                        // the edge glows, the inside stays dark
+  va = (0.02 + 0.38*pow(rim, 3.0) + 0.7*fold) * (q.z < 0.0 ? 0.45 : 1.0);
+  vf = fold; vr = rim;
+  gl_Position = vec4(q.xy * scale, 0.0, 1.0);
+  gl_PointSize = px * (1.0 + 1.5*fold);
+}`;
+const ORB_GLSL_F = `precision mediump float;
+uniform vec3 col;
+varying float va, vf, vr;
+void main() {
+  float m = smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5));  // soft round dot
+  vec3 c = mix(vec3(0.91, 0.93, 0.97), col, clamp(max(vf, pow(vr, 6.0)) * 0.65, 0.0, 1.0));
+  float a = va * m;
+  gl_FragColor = vec4(c * a, a);
+}`;
+const orbGL = (() => {
+  const cv = $("orbcv"), gl = cv.getContext("webgl", {antialias: true});
+  if (!gl) return null;
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  try {
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, ORB_GLSL_V)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, ORB_GLSL_F));
+    gl.linkProgram(prog); gl.useProgram(prog);
+    const pts = sphere(26000);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, pts, gl.STATIC_DRAW);
+    const at = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 4, gl.FLOAT, false, 0, 0);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);           // additive: overlapping dots glow
+    const u = {}; for (const k of ["t", "depth", "lvl", "rot", "px", "clock", "scale", "col"]) u[k] = gl.getUniformLocation(prog, k);
+    return {gl, cv, u, n: pts.length / 4};
+  } catch (e) { console.warn("orb: no WebGL, using 2D", e); cv.replaceWith(cv.cloneNode()); return null; }  // a canvas keeps its first context
+})();
+const ORB_PTS = orbGL ? null : sphere(3200);
+function drawOrb(now) {
+  const dt = Math.min(.05, (now - orbLast) / 1000); orbLast = now; orbT += dt;
+  const [depth, speed] = MOTION[uiState] || MOTION.idle;
+  orbDepth += (depth + orbLvl * .25 - orbDepth) * Math.min(1, dt * 6);  // ease between states
+  orbSpeed += (speed - orbSpeed) * Math.min(1, dt * 2);
+  orbPhase += dt * orbSpeed;                                            // so a speed change never jumps
+  const col = COLORS[uiState] || "#8fb0ff", rot = orbT * .12, scale = .76 * (1 + orbLvl * .1);
+  if (orbGL) {
+    const {gl, cv, u, n} = orbGL, dpr = window.devicePixelRatio || 1, W = Math.round(cv.clientWidth * dpr);
+    if (cv.width !== W) { cv.width = cv.height = W; }
+    gl.viewport(0, 0, W, W); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform1f(u.t, orbPhase); gl.uniform1f(u.depth, orbDepth); gl.uniform1f(u.lvl, orbLvl); gl.uniform1f(u.rot, rot);
+    gl.uniform1f(u.px, 1.1 * dpr); gl.uniform1f(u.clock, orbT); gl.uniform1f(u.scale, scale); gl.uniform3fv(u.col, rgb(col));
+    gl.drawArrays(gl.POINTS, 0, n);
+  } else {
+    const cv = $("orbcv"), g = cv.getContext("2d"), W = cv.width, c = W / 2, R = W / 2 * scale, t = orbPhase;
+    const cs = Math.cos(rot), sn = Math.sin(rot);
+    g.clearRect(0, 0, W, W); g.fillStyle = "#e8edf6";
+    for (let i = 0; i < ORB_PTS.length; i += 4) {
+      const x = ORB_PTS[i], y = ORB_PTS[i + 1], z = ORB_PTS[i + 2];
+      const f = Math.sin(4 * x + t + 2 * Math.sin(3 * y + t * .7)) * Math.cos(3 * z - t * .8 + Math.sin(2 * x - t * .5));
+      const fold = Math.exp(-f * f / .012), k = 1 + orbDepth * (f * .5 + fold);
+      const X0 = x * cs + z * sn, Z0 = z * cs - x * sn, Y = y * .94 - Z0 * .34, Z = y * .34 + Z0 * .94;
+      const a = Math.min(1, (.05 + .45 * (1 - Math.abs(Z)) ** 3 + .85 * fold) * (Z < 0 ? .55 : 1));
+      if (a < .04) continue;
+      const s = 1 + 1.3 * fold; g.globalAlpha = a; g.fillRect(c + X0 * R * k - s / 2, c - Y * R * k - s / 2, s, s);
+    }
+    g.globalAlpha = 1;
+  }
+  requestAnimationFrame(drawOrb);
+}
+requestAnimationFrame(drawOrb);
 
 // --- cameras: off by default (full-rate camera topics crowd the robot's 100 Mbit link) ---
 let camsOn = false;
@@ -280,19 +351,18 @@ async function record(button, maxMs = 6000) {
   const chunks = [];
   proc.onaudioprocess = e => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
   src.connect(proc); proc.connect(ctx.destination);
-  // Microphone level -> the orb's --lvl, so the brain moves while you speak (fast rise, slow fall)
+  // microphone level -> orbLvl, so the orb moves while you speak (fast rise, slow fall)
   const meter = ctx.createAnalyser(); meter.fftSize = 512; src.connect(meter);
-  const buf = new Float32Array(meter.fftSize); let lvl = 0, live = true;
+  const buf = new Float32Array(meter.fftSize); let live = true;
   (function tick() {
     if (!live) return;
     meter.getFloatTimeDomainData(buf);
     const rms = Math.sqrt(buf.reduce((s, x) => s + x * x, 0) / buf.length);
-    lvl = Math.max(Math.min(1, rms * 6), lvl * .85);
-    $("orb").style.setProperty("--lvl", lvl.toFixed(3));
+    orbLvl = Math.max(Math.min(1, rms * 6), orbLvl * .85);
     requestAnimationFrame(tick);
   })();
   await new Promise(done => { button.onclick = done; setTimeout(done, maxMs); });
-  live = false; $("orb").style.setProperty("--lvl", 0);
+  live = false; orbLvl = 0;
   proc.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop());
   const rate = ctx.sampleRate; await ctx.close();
   const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
