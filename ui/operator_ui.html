@@ -97,6 +97,11 @@
   #steps li.ask .t { color: var(--violet); }
   #steps li.run .ic { animation: spin 1.4s linear infinite; }
   #steps li.ok .ic { color: var(--green); } #steps li.bad .ic { color: var(--red); }
+  #steps .lg { grid-column: 2 / 4; margin: 6px 0 0; max-height: 240px; overflow-y: auto; font: 12.5px/1.55 var(--mono);
+               color: var(--muted); background: #0000002e; border-radius: 8px; padding: 6px 10px; white-space: pre-wrap; }
+  #steps .lg .w { color: var(--amber); } #steps .lg .tm { color: var(--faint); }
+  #steps li.closed .lg { display: none; } #steps li.has-log .t { cursor: pointer; }
+  #steps li.has-log .t::after { content: " ▾"; color: var(--faint); font-weight: 400; } #steps li.closed .t::after { content: " ▸"; }
   #empty { color: var(--faint); font-size: 15px; padding: 6px 0; }
   #report { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); white-space: pre-wrap; font-size: 15px; }
   #report .stats { margin-top: 10px; font: 12px/1.5 var(--mono); color: var(--muted); }
@@ -395,6 +400,9 @@ async function listen(button, maxMs) {
 
 // --- the task: spoken or typed, started only by a click ---
 let TASKS = {enabled: false};
+let followSteps = true;  // false while the operator has scrolled up to read
+const stageEl = document.querySelector(".stage");  // follows again once scrolled back to the end
+stageEl.addEventListener("scroll", () => { followSteps = stageEl.scrollHeight - stageEl.scrollTop - stageEl.clientHeight < 220; });
 let seen = 0, steps = [], report = null, startedAt = null, lastRunning = false, runId = null, polling = false;
 
 function refreshStart() {
@@ -467,17 +475,17 @@ function parse(line) {
   let m;
   const body = line.replace(/^\d\d:\d\d:\d\d /, "");
   if ((m = body.match(/^\[PLANNER\]\s+-> (\w+)\((.*)\)$/)))
-    steps.push({kind: "skill", title: m[1], args: argsText(m[2]), state: "run", detail: "", t: line.slice(0, 8)});
-  else if ((m = body.match(/^\[PLANNER\]\s+<- (\w+) : (True|False) \((\d+) calls\) ?(.*)$/))) {
+    steps.push({kind: "skill", title: m[1], args: argsText(m[2]), state: "run", detail: "", t: line.slice(0, 8), lines: []});
+  else if ((m = body.match(/^\[PLANNER\]\s+(?:WARNING: )?<- (\w+) : (True|False)(?: \[(\w+)\])? \((\d+) calls\) ?(.*)$/))) {
     const s = [...steps].reverse().find(x => x.kind === "skill" && x.title === m[1] && x.state === "run");
-    if (s) { s.state = m[2] === "True" ? "ok" : "bad"; s.detail = m[4]; s.calls = m[3]; }
+    if (s) { s.state = m[2] === "True" ? "ok" : "bad"; s.detail = (m[3] ? `[${m[3]}] ` : "") + m[5]; s.calls = m[4]; }
   } else if ((m = line.match(/^=== RECOVERY (\w+) \[(\w+)\]/)))
-    steps.push({kind: "recovery", title: `Recovery: ${m[2].replace(/_/g, " ")}`, args: m[1], state: "run", detail: ""});
+    steps.push({kind: "recovery", title: `Recovery: ${m[2].replace(/_/g, " ")}`, args: m[1], state: "run", detail: "", lines: []});
   else if ((m = line.match(/^=== RECOVERY done: (.*?)=+\s*$/)) || (m = line.match(/^=== RECOVERY done: (.*)$/))) {
     const s = [...steps].reverse().find(x => x.kind === "recovery" && x.state === "run");
     if (s) { s.state = /success/.test(m[1]) ? "ok" : "bad"; s.detail = m[1].trim(); }
   } else if ((m = body.match(/^\[ask\]\s+(\w+) asks: (.*)$/)))
-    steps.push({kind: "ask", title: "Question", args: m[1], state: "run", detail: m[2]});
+    steps.push({kind: "ask", title: "Question", args: m[1], state: "run", detail: m[2], lines: []});
   else if ((m = body.match(/^\[ask\]\s+-> (\w+)(.*)$/))) {
     const s = [...steps].reverse().find(x => x.kind === "ask" && x.state === "run");
     if (s) { s.state = m[1] === "accept" ? "ok" : "bad"; s.detail += `  → ${m[1]}${m[2]}`; }
@@ -486,8 +494,8 @@ function parse(line) {
     if (/^(Planner decisions|Skill tool calls|Wall-clock|LLM tokens|  of which|Operator questions)/.test(line)) report.stats.push(line);
     else if (!report.stats.length) report.text.push(line);
   } else if ((m = body.match(/^\[(\w+)\]\s+(.*)$/))) {
-    const s = [...steps].reverse().find(x => x.state === "run");
-    if (s && s.kind !== "ask") s.detail = m[2];  // the newest line of the running skill or recovery
+    const s = [...steps].reverse().find(x => x.state === "run" && x.kind !== "ask");
+    if (s) s.lines.push({t: line.slice(0, 8), text: m[2], warn: /WARNING|FAILED|error|refused/i.test(m[2])});
   }
 }
 const ICONS = {run: "◌", ok: "✓", bad: "✕"};
@@ -503,8 +511,22 @@ function drawSteps() {
     const a = document.createElement("span"); a.className = "a"; a.textContent = s.args; li.querySelector(".t").appendChild(a);
     li.querySelector(".s").textContent = s.calls ? `${s.calls} calls` : (s.t || "");
     li.querySelector(".d").textContent = s.detail;
+    if (s.lines && s.lines.length) {
+      const lg = document.createElement("div"); lg.className = "lg";
+      for (const l of s.lines) {
+        const row = document.createElement("div"); if (l.warn) row.className = "w";
+        const tm = document.createElement("span"); tm.className = "tm"; tm.textContent = l.t + "  ";
+        row.append(tm, l.text); lg.appendChild(row);
+      }
+      li.appendChild(lg); li.classList.add("has-log");
+      if (!(s.open ?? s.state === "run")) li.classList.add("closed");
+      li.querySelector(".t").onclick = () => { s.open = li.classList.contains("closed"); drawSteps(); };
+    }
     ul.appendChild(li);
+    const lg = li.querySelector(".lg"); if (lg) lg.scrollTop = lg.scrollHeight;  // newest line in view
   }
+  const stage = ul.closest(".stage"), running = steps.some(s => s.state === "run");
+  if (running && stage && followSteps) ul.lastElementChild.scrollIntoView({block: "end"});  // follow the newest step
   $("empty").style.display = steps.length ? "none" : "";
   $("vSkills").textContent = steps.filter(s => s.kind === "skill").length;
   $("vRec").textContent = steps.filter(s => s.kind === "recovery").length;
