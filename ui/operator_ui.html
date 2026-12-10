@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Summit XL · operator</title>
 <style>
+  html { font-size: clamp(14px, calc(8px + .5vw), 20px); }  /* text grows with the window, boxes do not */
   :root {
     --ground: #06070a; --panel: rgba(16, 18, 23, 0.8); --line: rgba(255, 255, 255, 0.08); --line2: rgba(255, 255, 255, 0.16);
     --text: #e9ebef; --muted: #9aa1ab; --faint: #6f7680;
@@ -11,13 +12,13 @@
   * { box-sizing: border-box; }
   body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr; color: var(--text);
          background: radial-gradient(900px 600px at 28% 38%, #111827 0%, var(--ground) 65%);
-         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  .label { font-size: 11px; text-transform: uppercase; letter-spacing: .18em; color: var(--faint); }
+         font: 0.9375rem/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .label { font-size: 0.6875rem; text-transform: uppercase; letter-spacing: .18em; color: var(--faint); }
   header { display: flex; align-items: center; gap: 10px; padding: 12px 22px; border-bottom: 1px solid var(--line); }
-  .brand { font-weight: 700; letter-spacing: .28em; font-size: 14px; display: flex; align-items: center; gap: 10px; }
+  .brand { font-weight: 700; letter-spacing: .28em; font-size: 0.875rem; display: flex; align-items: center; gap: 10px; }
   .brand i { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, var(--blue) 45%, #0000 72%); }
   .grow { flex: 1; }
-  .pill { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; padding: 5px 12px; border-radius: 99px;
+  .pill { display: inline-flex; align-items: center; gap: 8px; font-size: 0.75rem; padding: 5px 12px; border-radius: 99px;
           border: 1px solid var(--line); color: var(--muted); background: transparent; }
   button.pill { cursor: pointer; } button.pill.on { color: var(--text); border-color: var(--line2); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
@@ -26,9 +27,9 @@
   /* left: voice */
   .voice { display: flex; flex-direction: column; align-items: center; min-height: 0; overflow-y: auto; padding: 18px 28px 20px; }
   .orb-wrap { display: grid; grid-template-columns: 80px auto 80px; align-items: center; gap: 22px; margin-top: 10px; }
-  .orb-side { font-size: 11px; line-height: 1.9; text-transform: uppercase; letter-spacing: .2em; color: var(--faint); }
+  .orb-side { font-size: 0.6875rem; line-height: 1.9; text-transform: uppercase; letter-spacing: .2em; color: var(--faint); }
   .orb-side.l { text-align: right; } .orb-side b { color: var(--text); font-weight: 400; }
-  .orb { width: 230px; height: 230px; border-radius: 50%; position: relative;
+  .orb { width: 330px; height: 330px; border-radius: 50%; position: relative;
          box-shadow: 0 0 70px -30px var(--c, var(--blue)); }
   .orb canvas { position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); }
   .orb::after { content: ""; position: absolute; inset: -16px; border-radius: 50%; border: 2px solid transparent; }
@@ -42,64 +43,57 @@
   @keyframes pulse { 50% { transform: scale(1.09); } }
   @keyframes spin { to { transform: rotate(360deg); } }
   .state { text-align: center; margin: 18px 0 8px; }
-  .state h1 { font-size: 30px; font-weight: 600; margin: 0; letter-spacing: .01em; }
+  .state h1 { font-size: 1.875rem; font-weight: 600; margin: 0; letter-spacing: .01em; }
   #caption { color: var(--muted); margin: 6px auto 0; max-width: 560px; min-height: 1.4em; }
-  #caption.heard { color: var(--text); font-size: 18px; }
+  #caption.heard { color: var(--text); font-size: 1.125rem; }
   #caption.heard::before { content: "“"; color: var(--faint); } #caption.heard::after { content: "”"; color: var(--faint); }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0; }
-  .chip { font-size: 13px; padding: 6px 14px; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
-  .chip:hover { color: var(--text); border-color: var(--line2); }
   #questions { width: min(620px, 100%); }
-  .history { flex: 1; width: min(620px, 100%); overflow-y: auto; min-height: 40px; display: flex; flex-direction: column; gap: 6px; padding: 6px 0; }
-  .turn { max-width: 85%; padding: 8px 12px; border-radius: 12px; font-size: 14px; }
-  .turn.you { align-self: flex-end; background: #8fb0ff22; border: 1px solid #8fb0ff33; }
-  .turn.robot { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); }
-  .turn.note { align-self: center; color: var(--faint); font-size: 12px; padding: 2px; }
-  .hint { font-size: 13px; color: var(--faint); min-height: 1.4em; text-align: center; margin: 4px 0; }
+  .hint { font-size: 0.8125rem; color: var(--faint); min-height: 1.4em; text-align: center; margin: 4px 0; }
   .input { display: flex; gap: 8px; width: min(620px, 100%); background: var(--panel); border: 1px solid var(--line);
            border-radius: 99px; padding: 6px; }
-  .input input { flex: 1; min-width: 0; background: transparent; border: 0; color: var(--text); font-size: 16px; padding: 0 12px; outline: none; }
-  .btn { border: 0; border-radius: 99px; padding: 10px 18px; font-size: 15px; cursor: pointer; background: var(--blue); color: #0b0d12; font-weight: 600; }
+  .input input { flex: 1; min-width: 0; background: transparent; border: 0; color: var(--text); font-size: 1rem; padding: 0 12px; outline: none; }
+  .btn { border: 0; border-radius: 99px; padding: 10px 18px; font-size: 0.9375rem; cursor: pointer; background: var(--blue); color: #0b0d12; font-weight: 600; }
   .btn:disabled { opacity: .35; cursor: default; }
   .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 400; }
-  .mic { width: 44px; height: 44px; padding: 0; border-radius: 50%; background: #ffffff14; color: var(--text); font-size: 18px; }
+  .mic { width: 44px; height: 44px; padding: 0; border-radius: 50%; background: #ffffff14; color: var(--text); font-size: 1.125rem; }
   .mic.rec { background: var(--red); color: #fff; animation: pulse .9s ease-in-out infinite; }
 
   /* questions from any MCP server */
   .q { background: var(--panel); border: 1px solid #b9a2ff55; border-radius: var(--radius); padding: 16px; margin: 8px 0;
        box-shadow: 0 0 30px -12px var(--violet); }
-  .q .server { font-size: 11px; color: var(--violet); text-transform: uppercase; letter-spacing: .16em; }
-  .q .msg { font-size: 18px; margin: 6px 0 12px; }
+  .q .server { font-size: 0.6875rem; color: var(--violet); text-transform: uppercase; letter-spacing: .16em; }
+  .q .msg { font-size: 1.125rem; margin: 6px 0 12px; }
   .q .btn { margin: 4px 6px 4px 0; }
-  .q label { display: block; margin: 8px 0 2px; color: var(--muted); font-size: 13px; }
-  .q input, .q select { font-size: 15px; padding: 8px; width: 100%; background: #0e1016; color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
-  .heard { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .q label { display: block; margin: 8px 0 2px; color: var(--muted); font-size: 0.8125rem; }
+  .q input, .q select { font-size: 0.9375rem; padding: 8px; width: 100%; background: #0e1016; color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
+  .heard { font-size: 0.8125rem; color: var(--muted); margin-top: 6px; }
 
   /* right: the robot */
-  .stage { border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 130px; min-height: 0; overflow: hidden; }
+  .stage { border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 18px; min-height: 0; overflow: hidden; }
   .cameras { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }  /* fixed size: a bigger window goes to the steps */
   .camera { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #0b0c10; }
-  .camera-head { display: flex; justify-content: space-between; padding: 6px 10px; font-size: 12px; color: var(--muted); }
-  .camera-view { width: 240px; height: 180px; display: grid; place-items: center; color: var(--faint); font-size: 12px; text-align: center; padding: 0 8px; }
+  .camera-head { display: flex; justify-content: space-between; padding: 6px 10px; font-size: 0.75rem; color: var(--muted); }
+  .camera-view { width: 300px; height: 225px; display: grid; place-items: center; color: var(--faint); font-size: 0.75rem; text-align: center; padding: 0 8px; }
   .camera-view img { width: 100%; height: 100%; object-fit: cover; }
-  .vitals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; margin: 0; }
-  .vitals dt { font-size: 10px; text-transform: uppercase; letter-spacing: .18em; color: var(--faint); }
-  .vitals dd { margin: 2px 0 0; font-size: 14px; }
+  .vitals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; margin: 16px 0 0; width: min(620px, 100%); }
+  .chain { margin: 0; font: 0.875rem/1.9 var(--mono); color: var(--faint); }  /* above the log, does not scroll */
+  .chain .ok { color: var(--green); } .chain .bad { color: var(--amber); } .chain .run { color: var(--text); }
+  .chain .ask { color: var(--violet); } .chain .rec { color: var(--amber); }
+  .vitals dt { font-size: 0.625rem; text-transform: uppercase; letter-spacing: .18em; color: var(--faint); }
+  .vitals dd { margin: 2px 0 0; font-size: 0.875rem; }
   .steps { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 16px 20px;
            flex: 1 1 0; min-height: 120px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff18 transparent; }
   .steps::-webkit-scrollbar { width: 4px; } .steps::-webkit-scrollbar-thumb { background: #ffffff18; border-radius: 2px; }
   .steps-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
-  #term { font: 12.5px/1.6 var(--mono); white-space: pre-wrap; word-break: break-word; color: var(--muted); }
+  #term { font: 0.7812rem/1.6 var(--mono); white-space: pre-wrap; word-break: break-word; color: var(--muted); }
   #term .tm { color: var(--faint); } #term .plan { color: var(--blue); } #term .call { color: var(--green); font-weight: 600; }
   #term .ok { color: var(--green); } #term .bad, #term .w { color: var(--amber); }
   #term .ask { color: var(--violet); } #term .rec { color: var(--amber); font-weight: 600; }
-  #empty { color: var(--faint); font-size: 15px; padding: 6px 0; }
-  #report { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); white-space: pre-wrap; font-size: 15px; }
-  #report .stats { margin-top: 10px; font: 12px/1.5 var(--mono); color: var(--muted); }
-  .estop-wrap { position: fixed; right: 28px; bottom: 22px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-  #stop { width: 92px; height: 92px; border-radius: 50%; cursor: pointer; border: 3px solid #ffffff22;
-          background: radial-gradient(circle at 40% 35%, #ff8a7d, #d8392b); box-shadow: 0 8px 30px -6px #ff5d4d99; }
-  #stop span { display: block; width: 26px; height: 26px; margin: auto; border-radius: 5px; background: #fff; }
+  #empty { color: var(--faint); font-size: 0.9375rem; padding: 6px 0; }
+  #report { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); white-space: pre-wrap; font-size: 0.9375rem; }
+  #report .stats { margin-top: 10px; font: 0.75rem/1.5 var(--mono); color: var(--muted); }
+  #stop { background: radial-gradient(circle at 40% 35%, #ff8a7d, #d8392b); color: #fff; font-weight: 600;
+          box-shadow: 0 6px 22px -6px #ff5d4d99; }
   #stop:disabled { filter: grayscale(.85) brightness(.55); cursor: default; box-shadow: none; }
   @media (max-width: 900px) { main { grid-template-columns: 1fr; } .stage { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
                               .orb-wrap { grid-template-columns: 1fr; } .orb-side { display: none; } }
@@ -110,14 +104,15 @@
   <div class="grow"></div>
   <span class="pill"><span class="label">REBOUND</span></span>
   <span class="pill" id="statepill"><span class="dot"></span><span>Ready</span></span>
+  <button class="pill" id="camsbtn">📷 Cameras off</button>
   <button class="pill" id="sound" hidden>🔇 Sound off</button>
 </header>
 <main>
   <section class="voice" aria-label="Voice">
     <div class="orb-wrap">
-      <div class="orb-side l">Speak<br>to the<br>robot</div>
-      <div class="orb" id="orb"><canvas id="orbcv" width="480" height="480"></canvas></div>
-      <div class="orb-side r"><span id="side-listen">Listen</span><br><span id="side-plan">Plan</span><br><span id="side-act">Act</span><br><span id="side-ask">Ask back</span></div>
+      <div class="orb-side l"><span id="side-listen">Listen</span><br><span id="side-plan">Plan</span><br><span id="side-act">Act</span><br><span id="side-ask">Ask back</span></div>
+      <div class="orb" id="orb"><canvas id="orbcv" width="560" height="560"></canvas></div>
+      <div class="orb-side r">Speak<br>to the<br>robot</div>
     </div>
     <div class="state" aria-live="polite">
       <h1 id="state">Ready</h1>
@@ -127,18 +122,13 @@
       <section class="camera" data-cam="arm"><div class="camera-head"><span>Arm camera</span></div><div class="camera-view">off</div></section>
       <section class="camera" data-cam="front"><div class="camera-head"><span>Front camera</span></div><div class="camera-view">off</div></section>
     </div>
-    <div><button class="pill" id="camsbtn">📷 Cameras off</button></div>
-    <div class="chips" id="chips"></div>
     <div id="questions"></div>
-    <div class="history" id="history" aria-live="polite"></div>
     <div class="hint" id="hint"></div>
     <form class="input" id="taskform" autocomplete="off" hidden>
       <button type="button" class="btn mic" id="mic" title="Speak a task">🎤</button>
-      <input id="taskinput" placeholder="Speak or type a task, e.g. drive to the blue container">
-      <button class="btn" id="startbtn" disabled>Start</button>
+      <input id="taskinput" placeholder="Speak, or type a task and press Enter">
+      <button type="button" class="btn" id="stop" disabled title="Stops the task (Ctrl-C to the planner). Not an e-stop: keep a hand on the robot's e-stop.">■ Stop</button>
     </form>
-  </section>
-  <section class="stage" aria-label="Robot">
     <dl class="vitals">
       <div><dt>Task</dt><dd id="vTask">idle</dd></div>
       <div><dt>Elapsed</dt><dd id="elapsed">–</dd></div>
@@ -147,24 +137,22 @@
       <div><dt>Questions</dt><dd id="vAsk">–</dd></div>
       <div><dt>Voice</dt><dd id="vVoice">–</dd></div>
     </dl>
+  </section>
+  <section class="stage" aria-label="Robot">
+    <div class="chain" id="chain"></div>
     <div class="steps">
-      <div class="steps-head"><span class="label">Log</span><span id="taskTitle" style="color:var(--muted);font-size:13px"></span></div>
+      <div class="steps-head"><span class="label">Log</span><span id="taskTitle" style="color:var(--muted);font-size:.8125rem"></span></div>
       <div id="term"></div>
       <div id="empty">No task yet.</div>
       <div id="report"></div>
     </div>
   </section>
 </main>
-<div class="estop-wrap">
-  <button id="stop" disabled title="Stops the task (Ctrl-C to the planner). Not an e-stop: keep a hand on the robot's e-stop."><span></span></button>
-  <span class="label">Stop task</span>
-</div>
 <script>
 const $ = id => document.getElementById(id);
-const CHIPS = ["Drive to the blue container", "Approach the brown box", "Put the apple in the blue container"];
 
 // --- state shown by the orb, the pill and the caption ---
-const LABELS = {idle: "Ready", listening: "Listening", thinking: "Transcribing", ready: "Press start",
+const LABELS = {idle: "Ready", listening: "Listening", thinking: "Transcribing", ready: "Press Enter",
                 working: "Working", asking: "Question", done: "Finished", failed: "Failed", stopped: "Stopped"};
 const SIDE = {listening: "listen", thinking: "listen", ready: "listen", working: "plan", asking: "ask"};
 // Listen / Plan / Act / Ask back light up in the colour their lines have in the log.
@@ -318,17 +306,10 @@ fetch("/voice").then(r => r.json()).then(v => {
     $("sound").textContent = soundOn ? "🔊 Sound on" : "🔇 Sound off";
     $("sound").classList.toggle("on", soundOn);
   };
-  $("mic").hidden = !v.stt;
+  $("mic").disabled = !v.stt; $("mic").title = v.stt ? "Speak a task" : "No speech service configured on this page (operator_ui.py --stt-url)";
   $("vVoice").textContent = v.stt && v.tts ? "speak + read-out" : v.stt ? "speak" : v.tts ? "read-out" : "off";
-}).catch(() => { $("mic").hidden = true; $("vVoice").textContent = "off"; });
+}).catch(() => { $("mic").disabled = true; $("mic").title = "No speech service configured on this page (operator_ui.py --stt-url)"; $("vVoice").textContent = "off"; });
 
-function turn(who, text) {  // the conversation under the orb: what you said, what the robot said
-  if (!text) return;
-  const d = document.createElement("div");
-  d.className = `turn ${who}`; d.textContent = text;
-  $("history").appendChild(d);
-  $("history").scrollTop = $("history").scrollHeight;
-}
 
 let speaking = Promise.resolve();
 function speak(text) {  // queued, so read-outs do not talk over each other
@@ -423,58 +404,63 @@ const stepsEl = document.querySelector(".steps");  // follows again once scrolle
 stepsEl.addEventListener("scroll", () => { followSteps = stepsEl.scrollHeight - stepsEl.scrollTop - stepsEl.clientHeight < 60; });
 let seen = 0, steps = [], report = null, startedAt = null, lastRunning = false, runId = null, polling = false;
 
-function refreshStart() {
-  $("startbtn").disabled = TASKS.running || !$("taskinput").value.trim();
-}
 $("taskinput").oninput = () => {
-  refreshStart();
   if (!TASKS.running && $("taskinput").value.trim()) setState("ready", $("taskinput").value.trim(), true);
 };
-for (const c of CHIPS) {
-  const b = document.createElement("button");
-  b.type = "button"; b.className = "chip"; b.textContent = c;
-  b.onclick = () => { $("taskinput").value = c; $("taskinput").oninput(); $("startbtn").focus(); };
-  $("chips").appendChild(b);
-}
 
 $("mic").onclick = async function micClick() {
   if (TASKS.running) return;
   const mic = $("mic");
   mic.classList.add("rec"); mic.textContent = "⏹";
   setState("listening", "Listening…");
-  $("hint").textContent = "Say the task, then press ⏹ (stops by itself after 10 s).";
+  $("hint").textContent = "Say the task, then press ⏹ (stops by itself after 10 s); it starts 3 s later.";
   const [text, why] = await listen(mic, 10000, heard => {  // live: what it hears so far
     $("taskinput").value = heard; $("caption").textContent = `“${heard}…”`;
   });
   mic.classList.remove("rec"); mic.textContent = "🎤"; mic.onclick = micClick;  // record() borrowed the click
   if (!text) {
-    $("taskinput").value = ""; refreshStart();  // no half-heard text left behind
+    $("taskinput").value = "";  // no half-heard text left behind
     setState("idle", "Speak or type a task");
     $("hint").textContent = `Heard nothing: ${why || "empty transcript"}.`;
     return speak("Sorry, I did not catch that.");
   }
-  $("taskinput").value = text; refreshStart();
+  $("taskinput").value = text;
   setState("ready", text, true);
-  turn("you", text);
-  $("hint").textContent = "Check the text (edit it if needed), then press Start.";
-  speak(`I heard: ${text}. Press start to begin.`);
+  autoStart(text);
 };
+
+// A spoken task starts by itself after a short countdown; editing the text or Esc cancels it
+// (a misheard task would move the robot).
+const AUTO_START_S = 3;
+function autoStart(text) {
+  let left = AUTO_START_S, cancelled = false;
+  const cancel = why => { cancelled = true; $("hint").textContent = `${why}: press Enter to start.`; };
+  const onKey = e => { if (e.key === "Escape") cancel("Auto-start cancelled"); };
+  document.addEventListener("keydown", onKey);
+  speak(`I heard: ${text}. Starting.`);
+  const show = () => { $("hint").textContent = `Starting in ${left} s… (edit the text or press Esc to cancel)`; };
+  show();
+  const timer = setInterval(() => {
+    if (!cancelled && $("taskinput").value.trim() !== text) cancel("Text changed, auto-start cancelled");
+    if (cancelled || TASKS.running) { clearInterval(timer); document.removeEventListener("keydown", onKey); return; }
+    if (--left > 0) return show();
+    clearInterval(timer); document.removeEventListener("keydown", onKey);
+    $("taskform").requestSubmit();
+  }, 1000);
+}
 
 $("taskform").onsubmit = async e => {
   e.preventDefault();
   const text = $("taskinput").value.trim();
   if (!text || TASKS.running) return;
-  $("startbtn").disabled = true;
   const r = await fetch("/task", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text})});
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) { $("hint").textContent = `Not started: ${body.error || r.status}`; refreshStart(); return; }
+  if (!r.ok) { $("hint").textContent = `Not started: ${body.error || r.status}`; return; }
   startedAt = Date.now();
   $("report").style.display = "none";
   $("hint").textContent = "";
   setState("working", text, true);
   $("taskTitle").textContent = text;
-  turn("note", "task started");
-  turn("robot", "Starting.");
   speak("Starting.");
   poll();
 };
@@ -545,6 +531,14 @@ function drawSteps() {
   const box = document.querySelector(".steps");
   if (followSteps) box.scrollTop = box.scrollHeight;  // newest line in view, unless scrolled up to read
   $("empty").style.display = $("term").childElementCount ? "none" : "";
+  // the skills so far as one line: approach ✓ → pick ◌ → …
+  const MARK = {ok: "✓", bad: "✕", run: "◌"};
+  $("chain").replaceChildren(...steps.flatMap((s, i) => {
+    const el = document.createElement("span");
+    el.className = s.kind === "ask" ? "ask" : s.kind === "recovery" ? "rec" : s.state;
+    el.textContent = `${s.kind === "ask" ? "ask" : s.kind === "recovery" ? "recovery" : s.title} ${MARK[s.state]}`;
+    return i ? [" → ", el] : [el];
+  }));
   $("vSkills").textContent = steps.filter(s => s.kind === "skill").length;
   $("vRec").textContent = steps.filter(s => s.kind === "recovery").length;
   $("vAsk").textContent = steps.filter(s => s.kind === "ask").length;
@@ -565,7 +559,7 @@ async function pollOnce() {
   let t;
   try { t = await (await fetch(`/task?since=${seen}`)).json(); } catch (e) { return; }
   TASKS = t;
-  $("taskform").hidden = $("chips").hidden = !t.enabled;
+  $("taskform").hidden = !t.enabled;
   if (!t.enabled) return;
   if (t.run !== runId) {  // a new run (from this page or another one): start the steps afresh
     const first = runId === null;
@@ -578,8 +572,7 @@ async function pollOnce() {
   seen = t.total;
   if (t.lines.length) drawSteps();
   $("stop").disabled = !t.running;
-  $("mic").disabled = t.running;
-  refreshStart();
+  $("mic").disabled = t.running || !(VOICE && VOICE.stt);
   if (t.running && !lastRunning && uiState !== "working") {  // started from another page
     startedAt = startedAt || Date.now(); setState("working", t.text, true); $("taskTitle").textContent = t.text;
   }
@@ -588,10 +581,10 @@ async function pollOnce() {
                          : t.exit_code === 0 ? "finished" : "ended";
   if (!t.running && lastRunning) {
     const said = report ? report.text.join(" ").trim().split(/(?<=\.)\s/)[0] : "";
-    if (t.exit_code === 0) { setState("done", said || "Finished."); turn("robot", said || "Finished."); speak(said || "Finished."); }
-    else if (t.stopped || t.exit_code === -2 || t.exit_code === 130) { setState("stopped", "Stopped."); turn("note", "stopped by the operator"); speak("Stopped."); }
-    else { setState("failed", `The run ended with exit code ${t.exit_code}.`); turn("note", `run ended, exit code ${t.exit_code}`); speak("The run ended with an error."); }
-    $("taskinput").value = ""; refreshStart();
+    if (t.exit_code === 0) { setState("done", said || "Finished."); speak(said || "Finished."); }
+    else if (t.stopped || t.exit_code === -2 || t.exit_code === 130) { setState("stopped", "Stopped."); speak("Stopped."); }
+    else { setState("failed", `The run ended with exit code ${t.exit_code}.`); speak("The run ended with an error."); }
+    $("taskinput").value = "";
   }
   lastRunning = t.running;
 }
