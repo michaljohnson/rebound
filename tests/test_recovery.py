@@ -118,6 +118,7 @@ def test_look_spin_rerun_success(monkeypatch):
     assert robot.calls[1] == ("spin", rtools.round_down(math.radians(45)))
     rec = out["recovery"]
     assert rec["rerun"] == "success" and rec["first_failure"] == "lost" and rec["tool_calls"] == 2
+    assert rec["model"]  # which model recovered is part of the result
     assert out["tool_calls_used"] == 7 + 2 + 5
     assert rec["llm_prompt_tokens"] == 300
 
@@ -462,7 +463,7 @@ def test_recall_in_other_frame_gets_no_turn(monkeypatch):
     _, seen = run_mem(mem, "approach", failed, reply(("recall_object", {"name": "cube"})),
                       reply(("give_up", {"diagnosis": "x"})), monkeypatch=monkeypatch)
     m = json.loads(seen[1]["messages"][-1]["content"])["matches"][0]
-    assert "turn_deg" not in m and "not odom" in m["note"]
+    assert "turn_deg" not in m and "robot pose in 'odom'" in m["note"]
 
 
 def test_recall_without_pose_still_answers(monkeypatch):
@@ -484,3 +485,25 @@ def test_crashed_recovery_not_stored_as_fix(monkeypatch):
     failed = {"success": False, "failure": "drive_failed", "reason": "refused"}
     out, _ = run_mem(mem, "approach", failed, RuntimeError("API down"), monkeypatch=monkeypatch)
     assert "error" in out["recovery"] and not [n for n, _ in mcp.calls if n == "memory__remember_fix"]
+
+
+def test_summit_frame_comes_from_the_pose():
+    class PoseMCP(FakeMCP):
+        async def call_tool_prefixed(self, name, args):
+            return json.dumps({"position": {"x": 1.0, "y": 2.0}, "orientation": {"yaw": 0.5}, "frame_id": "map"})
+
+    summit = robots.Summit(PoseMCP())
+    assert asyncio.run(summit.where()) == (1.0, 2.0, 0.5) and summit.frame == "map"
+
+
+def test_memory_stores_and_compares_in_the_robot_frame(monkeypatch):
+    class MapRobot(PosedRobot):
+        frame = "map"
+
+    mcp = MemMCP(objects={"query": "cube", "found": True, "matches": [
+        {"name": "green cube", "x": 1.0, "y": 0.0, "z": 0.0, "frame": "map", "age_s": 5.0}]})
+    mem = Memory(mcp, MapRobot())
+    asyncio.run(mem.remember_approach("green cube", {"near_face_m": 1.0, "bearing_deg": 0.0}))
+    assert mcp.calls[-1][1]["frame"] == "map"
+    answer = json.loads(asyncio.run(mem.recall_object("cube")))
+    assert answer["matches"][0]["turn_deg"] == 0.0

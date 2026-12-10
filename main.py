@@ -15,12 +15,21 @@ import asyncio
 import json
 import logging
 import os
+import sys
 import time
+import warnings
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).parent / ".env")
+
+# LiteLLM's response objects do not know the 'caller' field of Claude's tool calls; pydantic then warns on every
+# serialization. Harmless, but it buries the log.
+warnings.filterwarnings("ignore", message="Pydantic serializer warnings", category=UserWarning)
+
+# Through `| tee` stdout is block-buffered and the headers would land after the log lines (stderr).
+sys.stdout.reconfigure(line_buffering=True)
 
 from rebound.clients.mcp import MCPClient
 from rebound.planner import run_planner
@@ -92,6 +101,7 @@ async def test_approach(
     recovery: bool = False,
 ) -> None:
     print(f"\n=== Testing approach skill: '{object_name}' (next_action={next_action}) ===")
+    print(f"Recovery: {'on, ' + RECOVERY_MODEL if recovery else 'off (baseline)'}\n")
     async with MCPClient() as mcp:
         t0 = time.perf_counter()
 
@@ -124,6 +134,11 @@ async def run_full(task: str, result_detail: str = "reason", recovery: bool = Fa
         print(f"Wall-clock total:          {wall_seconds}s ({wall_seconds / 60:.1f} min)")
         print(f"LLM tokens total:          {result.get('llm_total_tokens', 0)} ({result.get('llm_prompt_tokens', 0)} prompt + {result.get('llm_completion_tokens', 0)} completion)")
         print(f"  of which recovery:       {result.get('recovery_tokens', 0)}")
+        # A person answered (accept or decline): an intervention. cancel = nobody answered in time.
+        answered = [q for q in mcp.asked if q["action"] != "cancel" and "error" not in q]
+        print(f"Operator questions:        {len(mcp.asked)} ({len(answered)} answered by the operator)")
+        for q in mcp.asked:
+            print(f"  {q['server']}: {q['message']} -> {q['action']} {json.dumps(q['content'])}")
 
 
 def main() -> None:
@@ -269,6 +284,7 @@ def main() -> None:
                 "rebound.clients.mcp":     "[mcp]      ",
                 "rebound.recovery.agent":  "[recover]  ",
                 "rebound.recovery.memory": "[memory]   ",
+                "rebound.clients.ask":     "[ask]      ",
             }
 
             def format(self, record: logging.LogRecord) -> str:
